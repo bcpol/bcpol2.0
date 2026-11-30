@@ -149,7 +149,7 @@ fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:800;margin:0 0 10px
 </section></div>
 <section class="panel" id="plan-panel">
 <h2>3. Qué apuntes debes estudiar esta semana</h2>
-<p class="muted">Apuntes enviados para esta clase, avance autónomo y repasos según el análisis de exámenes BCPOL, en bloques de estudio de 30 minutos.</p>
+<p class="muted">Apuntes enviados para esta clase, avance autónomo y repasos según el análisis de exámenes BCPOL, con apuntes cortos en una sesión y tramos equilibrados para los más extensos.</p>
 <p id="current-week" class="week-head" role="status">Cargando clase activa…</p>
 <div id="case-source" class="case-cta"></div>
 <h3>Apuntes prioritarios de la clase</h3>
@@ -368,10 +368,27 @@ function importance(doc,weights){
  const raw=Number(weights?.[doc.materia]?.[doc.tema_id]);
  return Number.isInteger(raw)&&raw>=2&&raw<=5?raw:3;
 }
-const STUDY_BLOCK=30;
-function fullStudyBlocks(minutes){return Math.max(0,Math.floor(minutes/STUDY_BLOCK)*STUDY_BLOCK);}
-function roundedStudyMinutes(minutes){return Math.max(STUDY_BLOCK,Math.min(480,Math.ceil(minutes/STUDY_BLOCK)*STUDY_BLOCK));}
-function studySlot(budget,remainingMinutes){return Math.min(180,fullStudyBlocks(budget),remainingMinutes);}
+const MIN_WHOLE=10, MIN_PART=30, TIME_STEP=5, FIT_TOLERANCE=5;
+function roundedStudyMinutes(minutes){return Math.max(MIN_WHOLE,Math.min(480,Math.ceil(minutes/TIME_STEP)*TIME_STEP));}
+// Los apuntes cortos se completan de una vez. Los largos se dividen en partes
+// de al menos 30 min, iguales o con una diferencia máxima de 5 min.
+function balancedStudyParts(total,capacity){
+ const cap=Math.floor(capacity/TIME_STEP)*TIME_STEP;
+ if(total<=cap)return [total];
+ if(cap<MIN_PART)return [];
+ const count=Math.ceil(total/cap);
+ if(total<count*MIN_PART)return [];
+ const units=total/TIME_STEP,base=Math.floor(units/count),extra=units%count;
+ return Array.from({length:count},(_,i)=>(base+(i<extra?1:0))*TIME_STEP);
+}
+function optionalStudyMinutes(total){
+ if(total<=60)return total;
+ const parts=balancedStudyParts(total,60);
+ return parts[0]||total;
+}
+// Solo se permite un ajuste máximo de 5 min para terminar una sesión completa,
+// sin dejar un resto insignificante para otra jornada.
+function fitsStudySlot(minutes,budget){return budget>=MIN_WHOLE&&minutes<=budget+FIT_TOLERANCE;}
 function estimatedMinutes(doc,kind,weights,marked){
  const pages=Number(doc.paginas),hasPages=Number.isInteger(pages)&&pages>0&&pages<=500;
  const weight=importance(doc,weights);
@@ -380,7 +397,7 @@ function estimatedMinutes(doc,kind,weights,marked){
  // Los repasos siguen utilizando una fracción de la primera lectura.
  const raw=(hasPages?pages*5:30)*(1+(weight-2)*0.10);
  const factor=kind==="REPASO"||marked?0.50:kind==="AMPLIACIÓN"?0.85:1;
- return roundedStudyMinutes(raw*factor);
+ return hasPages&&pages===1?10:hasPages&&pages===2?Math.max(10,Math.min(15,roundedStudyMinutes(raw*factor))):roundedStudyMinutes(raw*factor);
 }
 function timeContext(doc,weights){
  const pages=Number(doc.paginas),known=Number.isInteger(pages)&&pages>0&&pages<=500;
@@ -481,7 +498,7 @@ function renderPlan(){
  $("week-total").textContent=studyDays.length+" días de estudio personal restantes · "+Math.floor(total/60)+" h "+String(total%60).padStart(2,"0")+" min de estudio autónomo disponibles"+(extraClassReview?" (incluye "+extraClassReview+" min adicionales para repaso el día de clase)":"")+". "+
   (hasClass?"Clase BCPOL: 150 min reservados el "+niceDate(w.fecha_clase+"T12:00:00Z")+". ":"")+
   (w?"Supuesto semanal: "+needed+(caseDay?", el "+niceDate(caseDay.iso+"T12:00:00Z"):"")+". ":"")+
-  "El resto del tiempo se dedica a apuntes, avance autónomo y repasos en bloques de 30 minutos, dentro de tu disponibilidad.";
+  "El resto del tiempo se dedica a apuntes, avance autónomo y repasos. Se priorizan sesiones completas y, si hay que dividir un apunte, tramos equilibrados de al menos 30 minutos. Se admite un ajuste de hasta 5 minutos para terminar una sesión.";
  if(!days.length){agenda.append(node("p","No tienes días de estudio seleccionados antes de la próxima clase. Ajusta tu disponibilidad.","muted"));return;}
  if(w&&caseMode==="vistazo"){
   agenda.append(node("p","Con menos de 2 horas seguidas no se programa la resolución del supuesto: solo su lectura, comprensión del enunciado y revisión rápida de las casuísticas. Quedará pendiente de resolver.","week-help"));
@@ -540,7 +557,7 @@ function renderPlan(){
   let pick=choices.find(d=>!tried.includes(keyDoc(d)));
   if(!pick){tried.length=0;pick=choices[0];}
   tried.push(keyDoc(pick));
-  entry.key=keyDoc(pick);entry.minutes=STUDY_BLOCK;entry.tried=tried;
+  entry.key=keyDoc(pick);entry.minutes=optionalStudyMinutes(estimatedMinutes(pick,"AVANCE",weights,false));entry.tried=tried;
   savePlanChoices();renderPlan();markNotice("Cambiado el apunte extra de hoy.");
  };
  const addExtra=(dayISO)=>{
@@ -548,12 +565,12 @@ function renderPlan(){
   if(list.length>=6){markNotice("Ya has añadido seis apuntes extra para este día.");return;}
   const choices=optionsFor("AVANCE",null,null);
   if(!choices.length){markNotice("No quedan apuntes nuevos disponibles sin repetir tareas.");return;}
-  const doc=choices[0],minutes=STUDY_BLOCK;
+  const doc=choices[0],minutes=optionalStudyMinutes(estimatedMinutes(doc,"AVANCE",weights,false));
   if(!Array.isArray(planChoices.extra[dayISO]))planChoices.extra[dayISO]=[];
   planChoices.extra[dayISO].push({key:keyDoc(doc),minutes,tried:[keyDoc(doc)]});
   savePlanChoices();renderPlan();markNotice("Avance voluntario añadido: "+doc.titulo+" ("+minutes+" min).");
  };
- const remaining=new Map();
+ const remaining=new Map(),sessionParts=new Map();
  const timeKey=(type,d)=>type+":"+keyDoc(d);
  const planned=(type,d)=>estimatedMinutes(d,type,weights,scheduleMarks.has(keyDoc(d)));
  const left=(type,d)=>remaining.has(timeKey(type,d))?remaining.get(timeKey(type,d)):planned(type,d);
@@ -562,14 +579,14 @@ function renderPlan(){
  // no pueden mostrarse como repasos por falta de candidatos.
  const classReviews=[];
  let classReviewRemaining=extraClassReview;
- if(classReviewRemaining>=STUDY_BLOCK){
+ if(classReviewRemaining>=MIN_WHOLE){
   const usedReviews=new Set();
   const candidates=[...rev];
   for(const doc of candidates){
    const id=keyDoc(doc);
-   if(usedReviews.has(id)||classReviews.length>=3||classReviewRemaining<STUDY_BLOCK)continue;
+   if(usedReviews.has(id)||classReviews.length>=3||classReviewRemaining<MIN_WHOLE)continue;
    const slot=planned("REPASO",doc);
-   if(slot>fullStudyBlocks(classReviewRemaining))continue;
+   if(!fitsStudySlot(slot,classReviewRemaining))continue;
    classReviews.push({doc,minutes:slot,alreadyStudied:marks.has(id)});
    classReviewRemaining-=slot;usedReviews.add(id);
   }
@@ -634,12 +651,13 @@ function renderPlan(){
    const time=typeof w.hora_clase==="string"&&/^\d{2}:\d{2}/.test(w.hora_clase)?w.hora_clase.slice(0,5)+" h · ":"";
    detail.append(node("small",time+"150 min de clase semanal. No se asignan materias nuevas ni supuesto este día."));
    row.append(tag,detail);box.append(row);
-   if(extraClassReview>=STUDY_BLOCK){
+   if(extraClassReview>=MIN_WHOLE){
     classReviews.forEach(({doc,minutes,alreadyStudied})=>{
      makeTask(box,"REPASO",doc,alreadyStudied?"Apunte ya estudiado · prioridad de repaso por frecuencia en exámenes":"Revisión breve del contenido del supuesto semanal",minutes,0,planned("REPASO",doc),day.iso);
     });
     const allocated=classReviews.reduce((n,x)=>n+x.minutes,0);
     if(extraClassReview-allocated>0)box.append(node("p",(extraClassReview-allocated)+" min libres después de clase; sin asignar otro tramo incompleto.","week-help"));
+    if(allocated>extraClassReview)box.append(node("p","Ajuste de "+(allocated-extraClassReview)+" min para terminar el último repaso.","week-help"));
    }
    agenda.append(box);
    return;
@@ -652,36 +670,54 @@ function renderPlan(){
   // Distribuir la carga semanal en minutos (no en número de documentos):
   // un tema de 30 páginas no debe contar igual que uno de una página.
   const priorityPending=priority.reduce((sum,d)=>sum+left(scheduleMarks.has(keyDoc(d))?"REPASO":"CLASE",d),0);
-  const priorityQuota=Math.max(STUDY_BLOCK,Math.ceil(priorityPending/leftDays/STUDY_BLOCK)*STUDY_BLOCK);
+  const priorityQuota=Math.max(MIN_PART,Math.ceil(priorityPending/leftDays/TIME_STEP)*TIME_STEP);
   // Mantener los minutos pendientes de cada apunte de una jornada a otra.
   // No considerar estudiado un documento por recibir un tramo de 40-45 minutos.
   const assign=(queue,type,comment)=>{
-   if(!queue.length||budget<STUDY_BLOCK||usedCount>=limit)return false;
-   const d=queue[0],estimate=planned(type,d),remainingMinutes=left(type,d);
-   const slot=studySlot(budget,remainingMinutes);
-   if(slot<STUDY_BLOCK)return false;
-   makeTask(box,type,d,comment,slot,estimate-remainingMinutes,estimate,day.iso);
-   const next=remainingMinutes-slot;
-   if(next<=0){remaining.delete(timeKey(type,d));queue.shift();}
-   else remaining.set(timeKey(type,d),next);
-   budget-=slot;usedCount++;
-   return true;
+   if(!queue.length||budget<MIN_WHOLE||usedCount>=limit)return false;
+   const futureCapacity=Math.max(0,...studyDays.filter(x=>x.iso>day.iso).map(x=>m-(blocks.get(x.iso)||0)));
+   // Buscar primero un apunte que quepa entero; si no cabe hoy pero sí en
+   // una jornada posterior, conservarlo para esa jornada.
+   for(let index=0;index<queue.length;index++){
+    const d=queue[index],kind=queue===priority?(scheduleMarks.has(keyDoc(d))?"REPASO":"CLASE"):type;
+    const k=timeKey(kind,d),estimate=planned(kind,d),remainingMinutes=left(kind,d);
+    let parts=sessionParts.get(k);
+    if(!parts){
+     if(fitsStudySlot(remainingMinutes,budget))parts=[remainingMinutes];
+     else{
+      if(futureCapacity>=MIN_WHOLE&&remainingMinutes<=futureCapacity+FIT_TOLERANCE)continue;
+      const capacity=Math.max(budget,futureCapacity)+FIT_TOLERANCE;
+      parts=balancedStudyParts(remainingMinutes,capacity);
+      // Si no existe división equilibrada, no inventar un tramo de pocos minutos.
+      if(parts.length<2)continue;
+     }
+    }
+    const slot=parts[0];
+    if(!fitsStudySlot(slot,budget))continue;
+    makeTask(box,kind,d,comment,slot,estimate-remainingMinutes,estimate,day.iso);
+    const next=remainingMinutes-slot;
+    if(next<=0){remaining.delete(k);sessionParts.delete(k);queue.splice(index,1);}
+    else{remaining.set(k,next);sessionParts.set(k,parts.slice(1));}
+    budget-=slot;usedCount++;
+    return true;
+   }
+   return false;
   };
   let assignedPriorityMinutes=0;
-  while(priority.length&&budget>=STUDY_BLOCK&&usedCount<limit&&assignedPriorityMinutes<priorityQuota){
+  while(priority.length&&budget>=MIN_WHOLE&&usedCount<limit&&assignedPriorityMinutes<priorityQuota){
    const d=priority[0],type=scheduleMarks.has(keyDoc(d))?"REPASO":"CLASE";
    const before=budget;
    if(!assign(priority,type,"Prioridad del supuesto semanal"))break;
    assignedPriorityMinutes+=before-budget;
   }
-  if(budget>=STUDY_BLOCK&&usedCount<limit&&supplement.length&&(!priority.length||m>=150))
+  if(budget>=MIN_WHOLE&&usedCount<limit&&supplement.length&&(!priority.length||m>=150))
    assign(supplement,"AMPLIACIÓN","Casuística relacionada con la clase");
-  if(budget>=STUDY_BLOCK&&usedCount<limit&&autonomy.length)
+  if(budget>=MIN_WHOLE&&usedCount<limit&&autonomy.length)
    assign(autonomy,"AVANCE",w?"Mismo bloque semanal · prioridad estadística orientativa":"Estudio autónomo BCPOL");
-  if(budget>=STUDY_BLOCK&&usedCount<limit&&rev.length)
+  if(budget>=MIN_WHOLE&&usedCount<limit&&rev.length)
    assign(rev,"REPASO","Contenido estudiado anteriormente · frecuencia en exámenes");
-  // Aprovechar los bloques completos sobrantes sin crear tramos inferiores a 30 min.
-  while(budget>=STUDY_BLOCK&&usedCount<limit){
+  // Aprovechar los huecos con apuntes cortos completos o tramos equilibrados.
+  while(budget>=MIN_WHOLE&&usedCount<limit){
    if(priority.length){const d=priority[0],type=scheduleMarks.has(keyDoc(d))?"REPASO":"CLASE";if(assign(priority,type,"Prioridad del supuesto semanal"))continue;}
    if(assign(supplement,"AMPLIACIÓN","Casuística relacionada con la clase"))continue;
    if(assign(autonomy,"AVANCE","Siguiente apunte pendiente"))continue;
@@ -695,12 +731,13 @@ function renderPlan(){
   let extraMinutes=0;
   shownExtra.forEach((entry,index)=>{
    const doc=map.get(entry.key);
-   const minutes=STUDY_BLOCK;
+   const minutes=optionalStudyMinutes(estimatedMinutes(doc,"AVANCE",weights,false));
    extraMinutes+=minutes;
    makeTask(box,"EXTRA",doc,"Estudio adicional elegido por ti",minutes,0,null,day.iso,added.indexOf(entry));
   });
-  if(budget-extraMinutes>0)box.append(node("p",(budget-extraMinutes)+" min libres: "+(budget-extraMinutes<STUDY_BLOCK?"sin asignar otro apunte, al no alcanzar un bloque de 30 minutos.":"completa los apuntes asignados o repasa dudas."),"week-help"));
-  if(extraMinutes>budget)box.append(node("p","Avance extra voluntario: "+(extraMinutes-budget)+" min por encima de tu disponibilidad diaria habitual.","extra-hint"));
+  if(budget-extraMinutes>0)box.append(node("p",(budget-extraMinutes)+" min libres: no queda otro apunte completo o tramo equilibrado que encaje; puedes repasar dudas.","week-help"));
+  if(budget<0)box.append(node("p","Ajuste de "+(-budget)+" min para terminar la última sesión sin dejar un tramo corto para otro día.","week-help"));
+  if(extraMinutes>Math.max(0,budget))box.append(node("p","Avance extra voluntario: "+(extraMinutes-Math.max(0,budget))+" min por encima del tiempo restante.","extra-hint"));
   const more=node("button","＋ Avanzar estudiando","extra-study");more.type="button";
   more.setAttribute("aria-label","Añadir otro apunte opcional para "+dateLabel);
   more.addEventListener("click",()=>addExtra(day.iso));
