@@ -26,13 +26,15 @@ main{padding:30px 0 70px}.toolbar{display:flex;align-items:center;justify-conten
 .lesson-action:hover,.lesson-action:focus-visible{background:#dbeefe;border-color:#72aee6}
 .lesson-action.youtube{background:#fff0f0;color:#a91f29;border-color:#f4c4c7}
 .lesson-action.youtube:hover,.lesson-action.youtube:focus-visible{background:#ffdddd;border-color:#ee9ca2}.empty{font-size:.78rem;color:var(--muted);padding:5px 0}
-.lesson-progress{margin-top:7px}
-.lesson-seen{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 9px;border-radius:8px;color:#15354f;font-size:.81rem;font-weight:750;cursor:pointer}
-.lesson-seen:hover{background:#e8eff6}
-.lesson-seen input{width:18px;height:18px;margin:0;accent-color:var(--green)}
+.lesson-links .lesson-action{min-height:44px}
+.lesson-links .lesson-seen{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 9px;border:1px solid #a9d8c5;border-radius:9px;background:#eef9f4;color:#135d42;font-size:.78rem;font-weight:800;cursor:pointer;white-space:nowrap}
+.lesson-links .lesson-seen:hover{background:#e2f5eb}
+.lesson-seen input{width:16px;height:16px;margin:0;accent-color:var(--green)}
 .lesson-seen input:checked+span{color:#076847}
 .lesson-seen input:focus-visible{outline:2px solid #197fe5;outline-offset:3px}
-.lesson-progress-status{display:block;color:#a91f29;font-size:.75rem;line-height:1.35}
+.lesson-links .lesson-seen.preview{background:#f1f5f7;border-color:#cddae3;color:#526477;cursor:default}
+.lesson-progress-status:not(:empty){display:block;margin-top:6px;color:#a91f29;font-size:.75rem;line-height:1.35}
+@media(max-width:420px){.lesson-links{gap:6px}.lesson-links .lesson-action{padding-inline:8px}}
 .notice{margin:0 0 22px;padding:14px 16px;border:1px solid #d7e2ed;background:#fff;border-radius:12px;color:#284260;font-size:.86rem;line-height:1.5}.notice.demo{border-color:#dfbc68;background:#fff8e6;color:#755510}
 .adminlink{display:inline-block;font-size:.8rem;color:var(--blue);font-weight:800;margin-top:24px}.hidden{display:none!important}
 @media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.grid{grid-template-columns:1fr}.wrap{padding:0 16px}.head{padding:11px 0}.brand img{width:45px;height:45px}.back{font-size:.73rem;padding:9px 10px}.hero{padding:30px 0}.month p{min-height:0}}
@@ -56,13 +58,13 @@ const notice=document.getElementById('notice');
 function make(tag,className,text){const e=document.createElement(tag);if(className)e.className=className;if(text!==undefined)e.textContent=text;return e;}
 function safeFolderUrl(input){try{const u=new URL(input);return u.protocol==='https:'&&u.hostname==='drive.google.com'&&/^\/drive\/folders\/[a-zA-Z0-9_-]+\/?$/.test(u.pathname)?u.href:null;}catch{return null;}}
 function safeYouTubeUrl(input){try{const u=new URL(input);return u.protocol==='https:'&&u.hostname==='www.youtube.com'&&u.pathname==='/watch'&&/^[A-Za-z0-9_-]{11}$/.test(u.searchParams.get('v')||'')? 'https://www.youtube.com/watch?v='+u.searchParams.get('v'):null;}catch{return null;}}
-function seenControl(monthId,lesson){
- const wrap=make('div','lesson-progress');
- const label=make('label','lesson-seen');
- const box=make('input');box.type='checkbox';box.checked=lesson.watched===true;
+function seenControl(monthId,lesson,preview){
+ const label=make('label','lesson-seen'+(preview?' preview':''));
+ const box=make('input');box.type='checkbox';box.checked=!preview&&lesson.watched===true;
  box.setAttribute('aria-label','Vista: '+String(lesson.title||'Clase '+lesson.lesson_number));
+ label.append(box,make('span','','Vista'));
+ if(preview){box.disabled=true;return {label};}
  const status=make('span','lesson-progress-status');status.setAttribute('role','status');
- label.append(box,make('span','','Vista'));wrap.append(label,status);
  box.addEventListener('change',async()=>{
   const desired=box.checked;
   const previous=lesson.watched===true;
@@ -78,7 +80,7 @@ function seenControl(monthId,lesson){
    status.textContent='No se ha podido guardar. Inténtalo de nuevo.';
   }finally{box.disabled=false;}
  });
- return wrap;
+ return {label,status};
 }
 function render(data,demo=false){
  const months=document.getElementById('months');months.replaceChildren();
@@ -125,10 +127,13 @@ function render(data,demo=false){
     const links=make('div','lesson-links');
     if(drive){const a=make('a','lesson-action','📁 Materiales');a.href=drive;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Abrir materiales de '+String(lesson.title||'la clase'));links.append(a);}
     if(video){const a=make('a','lesson-action youtube','▶ Ver vídeo');a.href=video;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Ver vídeo de '+String(lesson.title||'la clase')+' en YouTube');links.append(a);}
-    row.append(links);
-    if(!demo&&data.is_teacher!==true&&Number.isInteger(lesson.lesson_number)&&typeof lesson.watched==='boolean'){
-     row.append(seenControl(m.id,lesson));
+    let progress;
+    if(!demo&&(data.is_teacher===true||(Number.isInteger(lesson.lesson_number)&&typeof lesson.watched==='boolean'))){
+     progress=seenControl(m.id,lesson,data.is_teacher===true);
+     links.append(progress.label);
     }
+    row.append(links);
+    if(progress?.status)row.append(progress.status);
     box.append(row);
    }
    if(!box.childElementCount)box.append(make('div','empty','Todavía no hay carpetas publicadas.'));
@@ -148,7 +153,7 @@ async function start(){
   const res=await fetch(API,{method:'POST',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'mine',token})});
   const data=await res.json();
   if(!res.ok||!data.ok)throw new Error('No se ha podido verificar el acceso al aula.');
-  render(data);notice.textContent=data.is_teacher===true?'Vista del preparador de solo lectura. La gestión de alumnos permanece protegida.':'Acceso individual verificado. Solo puedes consultar las mensualidades autorizadas.';
+  render(data);notice.textContent=data.is_teacher===true?'Vista del preparador de solo lectura. Solo los alumnos pueden marcar la casilla «Vista» en su cuenta.':'Acceso individual verificado. Solo puedes consultar las mensualidades autorizadas.';
  }catch(e){render({months:calendar});notice.textContent='El Aula Virtual está en preparación y todavía no se han habilitado los accesos. La web principal sigue funcionando con normalidad.';}
 }
 start();
