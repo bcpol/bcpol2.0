@@ -40,6 +40,7 @@ const classesData = [
 ];
 
 const convocatoriasData = [
+  { municipio: "Jerez de la Frontera (Cádiz)", plazas: "43 libre + 9 movilidad", inicio: "09/12/2026", fecha: "08/01/2027", tasa: "39,20", nueva: true, boe: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-25595", sede: "https://www.sedeelectronica.jerez.es/tramites/solicitud_proceso_selectivo" },
   { municipio: "Nueva Carteya (Córdoba)", plazas: "1 libre", fecha: "14/12/2026", tasa: "", nueva: true },
   { municipio: "Huelva (Huelva)", plazas: "14 libre + 3 movilidad", fecha: "15/12/2026", tasa: "80,00", nueva: true },
   { municipio: "Benalup-Casas Viejas (Cádiz)", plazas: "2 libre", fecha: "10/12/2026", tasa: "Gratis", nueva: true },
@@ -240,6 +241,9 @@ footer{margin-top:70px;background:var(--navy);color:#b9cada}.footer-inner{width:
   border-left:4px solid #1ca45b!important;
 }
 #convocatorias .data-table tbody tr.convocatoria-nueva:hover td{background:#dcf3e4!important}
+#convocatorias .convocatoria-enlaces{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;font-size:.73rem;font-weight:650}
+#convocatorias .convocatoria-enlaces a{color:#145487;text-decoration:underline;text-underline-offset:2px}
+#convocatorias .convocatoria-inicio{display:block;margin-top:4px;font-size:.72rem;color:var(--muted)}
 #convocatorias .convocatoria-badge{
   display:inline-block;
   vertical-align:middle;
@@ -776,6 +780,15 @@ function toggleMenu(){document.getElementById('nav').classList.toggle('open')}do
     return match ? Number(match[3] + match[2] + match[1]) : 0;
   }
 
+  function convocatoriaLinks(item) {
+    const links = [[item.boe, "BOE"], [item.sede, "Sede electrónica"]].filter(pair =>
+      /^https:\/\/(?:www\.boe\.es|www\.sedeelectronica\.jerez\.es)\//i.test(String(pair[0] || ""))
+    );
+    return links.length ? '<span class="convocatoria-enlaces">' + links.map(([href, label]) =>
+      '<a href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(label) + '</a>'
+    ).join('') + '</span>' : '';
+  }
+
   function renderConvocatorias() {
     const tbody = document.getElementById("convocatoriasTableBody");
     if (!tbody) return;
@@ -792,6 +805,9 @@ function toggleMenu(){document.getElementById('nav').classList.toggle('open')}do
         datos.map((valor, i) => '<td data-label="' + escapeHTML(labels[i]) + '">' +
           escapeHTML(valor) +
           (i === 0 && item.nueva ? ' <span class="convocatoria-badge">★ NEW</span>' : '') +
+          (i === 0 ? convocatoriaLinks(item) : '') +
+          (i === 2 && fechaOrden(item.inicio) > fechaOrden(hoyEnEspana)
+            ? '<small class="convocatoria-inicio">Primer día hábil: ' + escapeHTML(item.inicio.slice(0,5)) + '</small>' : '') +
           '</td>').join('') + '</tr>';
     }).join('') : '<tr><td colspan="4">No hay convocatorias con plazo de solicitudes abierto.</td></tr>';
   }
