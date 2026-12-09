@@ -71,6 +71,22 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .seen-label{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;min-height:38px;cursor:pointer}
 .seen-label input{width:19px;height:19px;accent-color:#1676ca}
 .save-error{max-width:220px;color:#972c20;font-size:.8rem}
+
+.preview-btn{font:inherit;font-size:.8rem;font-weight:850;cursor:pointer;background:#0a3155;color:white;border-color:#0a3155}
+.preview-btn:hover,.preview-btn:focus-visible{background:#145381;color:white}
+.resolution-dialog{border:1px solid var(--line);border-radius:20px;padding:0;width:min(760px,94vw);max-height:88vh;overflow:auto;color:var(--ink);box-shadow:0 20px 70px #06182b55}
+.resolution-dialog::backdrop{background:#06182b99}
+.resolution-head{position:sticky;top:0;background:var(--navy);color:white;padding:19px 22px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;z-index:1}
+.resolution-head h2{margin:5px 0;font-size:1.2rem}.resolution-head p{margin:0;color:#d3e7fb;font-size:.78rem}.resolution-close{font:inherit;color:white;border:1px solid #678099;border-radius:8px;background:transparent;cursor:pointer;padding:7px 12px}
+.resolution-body{padding:18px 22px;user-select:none;-webkit-user-select:none}
+.resolution-note{font-size:.77rem;line-height:1.5;color:var(--muted);margin:0 0 15px}
+.resolution-question{border:1px solid var(--line);border-radius:12px;margin:0 0 11px;background:white}
+.resolution-question summary{cursor:pointer;list-style-position:inside;padding:14px;font-weight:850;font-size:.86rem;color:#0d375b;line-height:1.5}
+.resolution-question summary span{float:right;color:var(--muted);font-size:.72rem;font-weight:650;margin-left:10px}
+.resolution-answer{padding:0 15px 13px}.resolution-answer ul{padding-left:19px;margin:9px 0 0;font-size:.88rem;line-height:1.65}.resolution-answer li+li{margin-top:5px}
+.resolution-watermark{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:.72rem;text-align:center}
+@media print{body:has(.resolution-dialog[open])>*{display:none!important}.resolution-dialog{display:none!important}}
+
 </style>
 </head>
 <body>
@@ -116,6 +132,40 @@ const token=sessionStorage.getItem("bcpol_session_v2");
 const $=id=>document.getElementById(id);
 const collator=new Intl.Collator("es",{sensitivity:"base"});
 let docs=[],view="subida";
+
+const previewEndpoint="https://axgbiqbyserypsbtwnjr.supabase.co/functions/v1/bcpol-examenes-preview";
+let resolutionPreview=null;
+async function loadResolutionPreview(){
+ try{
+  const r=await fetch(previewEndpoint,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});
+  if(!r.ok)return;
+  const data=await r.json();
+  if(data.ok===true&&data.preview&&Number.isInteger(data.preview.exam_id)&&Array.isArray(data.preview.questions)){resolutionPreview=data.preview;render();}
+ }catch(_){/* Optional preview must never affect the catalogue. */}
+}
+function openResolutionPreview(){
+ if(!resolutionPreview)return;
+ const existing=$("resolution-preview-dialog");if(existing){existing.showModal();return;}
+ const d=elem("dialog","resolution-dialog");d.id="resolution-preview-dialog";d.setAttribute("aria-label","Resolución esquemática BCPOL");
+ const head=elem("div","resolution-head"),headText=elem("div");
+ headText.append(elem("p",null,"BCPOL · RESOLUCIÓN ESQUEMÁTICA"),elem("h2",null,resolutionPreview.title),elem("p",null,"Vista previa privada · 7 preguntas · 10 puntos"));
+ const close=elem("button","resolution-close","Cerrar");close.type="button";close.addEventListener("click",()=>d.close());head.append(headText,close);
+ const body=elem("div","resolution-body");
+ body.append(elem("p","resolution-note","BORRADOR PARA REVISIÓN · No es la plantilla del tribunal. Fecha: "+resolutionPreview.updated+". Pulsa cada pregunta para desplegar su respuesta."));
+ for(const [i,q] of resolutionPreview.questions.entries()){
+  const details=elem("details","resolution-question");details.open=i===0;
+  const summary=elem("summary",null,q.title);summary.append(elem("span",null,q.points));
+  const answer=elem("div","resolution-answer");answer.append(elem("span","kind",q.kind));
+  const ul=elem("ul");for(const item of q.items)ul.append(elem("li",null,item));
+  answer.append(ul);details.append(summary,answer);body.append(details);
+ }
+ body.append(elem("div","resolution-watermark","© BCPOL · Consulta privada · Sin descarga"));
+ for(const event of ["copy","cut","contextmenu","dragstart"])d.addEventListener(event,e=>e.preventDefault());
+ d.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["p","s","c"].includes(e.key.toLowerCase()))e.preventDefault();});
+ d.addEventListener("close",()=>d.remove());
+ d.append(head,body);document.body.append(d);d.showModal();
+}
+
 let seen=new Set();
 const saving=new Set(), errors=new Map();
 function updateProgress(){
@@ -307,6 +357,7 @@ function render(){
      card.append(info);
      const actions=elem("div","actions"),url=safeDrive(d.drive_url);
      if(url){const a=elem("a","btn","📄 Ver examen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
+     if(resolutionPreview&&d.id===resolutionPreview.exam_id){const previewButton=elem("button","btn preview-btn","Ver resolución BCPOL · Prueba");previewButton.type="button";previewButton.addEventListener("click",openResolutionPreview);actions.append(previewButton);}
      const label=elem("label","seen-label"),input=elem("input");
      input.type="checkbox";input.id="seen-"+d.id;input.checked=seen.has(d.id);input.disabled=saving.has(d.id);
      input.setAttribute("aria-label","Examen visto: "+d.titulo);
@@ -340,7 +391,7 @@ async function init(){
   selectOptions("subject",subjects);
   selectOptions("subject2",subjects);
   for(const c of cases){const op=document.createElement("option");op.value=c.id;op.textContent=c.label;$("case").append(op)}
-  $("status").hidden=true;$("library").hidden=false;render();
+  $("status").hidden=true;$("library").hidden=false;render();loadResolutionPreview();
  }catch(e){fail(e.message||"No se pudo cargar el catálogo.");}
 }
 init();
