@@ -91,6 +91,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .resolution-body{user-select:auto;-webkit-user-select:auto}
 .resolution-protected{user-select:none;-webkit-user-select:none}
 .resolution-form,.resolution-field{display:flex;flex-direction:column;gap:8px}.resolution-form{padding:0 15px 15px}.resolution-field{font-size:.82rem;font-weight:750}.resolution-field select,.resolution-field textarea,.incident-card textarea{width:100%;font:inherit;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}.resolution-form .btn{align-self:flex-start}.resolution-admin{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.resolution-admin strong{font-size:.85rem}.incident-card{padding:15px;overflow-wrap:anywhere}.incident-card textarea{display:block;margin:10px 0}.incident-actions{display:flex;gap:8px;flex-wrap:wrap}.report-box summary{color:#145381}
+.resolution-ai-notice{margin:0 0 16px;padding:13px 15px;border:1px solid #d5e2ef;border-left:3px solid #526e86;border-radius:10px;background:#f4f8fc;color:#25445f;font-size:.81rem;line-height:1.55}.resolution-ai-notice strong{display:block;color:#0d375b}.resolution-ai-notice p{margin:5px 0}.resolution-ai-report{background:none;border:0;padding:2px 0;color:#0d5b97;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;text-align:left}
 </style>
 </head>
 <body>
@@ -174,12 +175,15 @@ function addReportForm(body,p){
  form.addEventListener("submit",async e=>{e.preventDefault();send.disabled=true;status.textContent="Enviando…";try{await resolutionApi("report",{examen_id:p.exam_id,version:p.version,pregunta:Number(q.select.value),categoria:cat.select.value,descripcion:input.value});status.textContent="Incidencia registrada. Gracias por ayudarnos a mejorar BCPOL.";form.reset();if(resolutionAdmin)refreshIncidentCount();}catch(err){status.textContent=err.message;}finally{send.disabled=false;}});
 }
 async function openResolutionPreview(id){
- const {d,body}=resolutionDialog("RESOLUCIÓN ESQUEMÁTICA","Consulta online · Sin descarga");
+ const {d,body}=resolutionDialog("SOLUCIÓN BCPOL-IA","Consulta online · Sin descarga");
  body.append(elem("p",null,"Cargando resolución…"));
  try{
   const data=await resolutionApi("detail",{examen_id:id});if(!d.isConnected)return;
   const p=data.preview;body.replaceChildren();
-  body.append(elem("h3",null,p.title),elem("p","resolution-note",(p.estado==="publicado"?"RESOLUCIÓN BCPOL":p.estado==="revisado"?"REVISADA · PENDIENTE DE PUBLICACIÓN":"BORRADOR PARA REVISIÓN")+" · Versión "+p.version+" · "+new Date(p.updated).toLocaleDateString("es-ES")+" · No es la plantilla del tribunal."));
+  body.append(elem("h3",null,p.title),elem("p","resolution-note",(p.estado==="publicado"?"SOLUCIÓN BCPOL-IA":p.estado==="revisado"?"REVISADA · PENDIENTE DE PUBLICACIÓN":"BORRADOR PARA REVISIÓN")+" · Versión "+p.version+" · "+new Date(p.updated).toLocaleDateString("es-ES")+" · No es la plantilla del tribunal."));
+  const aiNotice=elem("div","resolution-ai-notice");
+  aiNotice.append(elem("strong",null,"Resolución elaborada con inteligencia artificial"),elem("p",null,p.estado==="borrador"?"Borrador elaborado con IA siguiendo el método BCPOL, pendiente de completar su contraste con los apuntes y la normativa vigente. Puede contener errores.":"Resolución elaborada con IA a partir de los apuntes BCPOL y la normativa vigente. Puede contener errores."));
+  const reportShortcut=elem("button","resolution-ai-report","Crear incidencia si detectas algún error en la resolución");reportShortcut.type="button";reportShortcut.addEventListener("click",()=>{const report=body.querySelector(".report-box");if(report){report.open=true;report.scrollIntoView({block:"start"});report.querySelector("select")?.focus({preventScroll:true});}});aiNotice.append(reportShortcut);body.append(aiNotice);
   if(resolutionAdmin&&p.notas_revision)body.append(elem("p","resolution-note","Notas privadas: "+p.notas_revision));
   const content=elem("div","resolution-protected");
   for(const [i,q] of p.questions.entries()){
@@ -410,7 +414,7 @@ function render(){
      card.append(info);
      const actions=elem("div","actions"),url=safeDrive(d.drive_url);
      if(url){const a=elem("a","btn","📄 Ver examen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
-     if(resolutionIndex.has(d.id)){const meta=resolutionIndex.get(d.id);const previewButton=elem("button","btn preview-btn",meta.estado==="publicado"?"Ver resolución BCPOL":meta.estado==="revisado"?"Ver resolución · Revisada":"Ver resolución · Borrador");previewButton.type="button";previewButton.addEventListener("click",()=>openResolutionPreview(d.id));actions.append(previewButton);}
+     if(resolutionIndex.has(d.id)){const meta=resolutionIndex.get(d.id);const previewButton=elem("button","btn preview-btn",meta.estado==="publicado"?"VER SOLUCIÓN BCPOL-IA":meta.estado==="revisado"?"VER SOLUCIÓN BCPOL-IA · Revisada":"VER SOLUCIÓN BCPOL-IA · Borrador");previewButton.type="button";previewButton.addEventListener("click",()=>openResolutionPreview(d.id));actions.append(previewButton);}
      const label=elem("label","seen-label"),input=elem("input");
      input.type="checkbox";input.id="seen-"+d.id;input.checked=seen.has(d.id);input.disabled=saving.has(d.id);
      input.setAttribute("aria-label","Examen visto: "+d.titulo);
