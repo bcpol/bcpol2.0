@@ -87,6 +87,10 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .resolution-watermark{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:.72rem;text-align:center}
 @media print{body:has(.resolution-dialog[open])>*{display:none!important}.resolution-dialog{display:none!important}}
 
+
+.resolution-body{user-select:auto;-webkit-user-select:auto}
+.resolution-protected{user-select:none;-webkit-user-select:none}
+.resolution-form,.resolution-field{display:flex;flex-direction:column;gap:8px}.resolution-form{padding:0 15px 15px}.resolution-field{font-size:.82rem;font-weight:750}.resolution-field select,.resolution-field textarea,.incident-card textarea{width:100%;font:inherit;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}.resolution-form .btn{align-self:flex-start}.resolution-admin{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.resolution-admin strong{font-size:.85rem}.incident-card{padding:15px;overflow-wrap:anywhere}.incident-card textarea{display:block;margin:10px 0}.incident-actions{display:flex;gap:8px;flex-wrap:wrap}.report-box summary{color:#145381}
 </style>
 </head>
 <body>
@@ -97,6 +101,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
   <p class="subtitle">Busca exámenes por provincia, año, municipio, materias y casuísticas reales. Combina dos materias para localizar pruebas que incluyan ambas y abre el PDF original desde Google Drive.</p>
   <div id="status" role="status">Comprobando tu acceso y cargando los exámenes…</div>
   <section id="library" hidden>
+    <div id="resolutionAdminPanel" class="panel resolution-admin" hidden><div><strong>GESTIÓN DE RESOLUCIONES BCPOL</strong><p id="resolutionStats" class="resolution-note"></p></div><button id="incidentCount" type="button" class="btn preview-btn">Incidencias pendientes</button></div>
     <div class="panel exam-progress"><div class="progress-title"><strong>MI PROGRESO EN EXÁMENES</strong><strong id="seenPercent"></strong></div><progress id="seenBar" max="100" value="0" aria-label="Progreso en exámenes oficiales"></progress><small id="seenCount" aria-live="polite"></small></div>
     <div class="panel">
       <nav class="view-switch" aria-label="Ordenar exámenes">
@@ -133,37 +138,85 @@ const $=id=>document.getElementById(id);
 const collator=new Intl.Collator("es",{sensitivity:"base"});
 let docs=[],view="subida";
 
+
 const previewEndpoint="https://axgbiqbyserypsbtwnjr.supabase.co/functions/v1/bcpol-examenes-preview";
-let resolutionPreview=null;
+let resolutionIndex=new Map(),resolutionAdmin=false;
+async function resolutionApi(action,extra={}){
+ const r=await fetch(previewEndpoint,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,action,...extra})});
+ const data=await r.json().catch(()=>({}));if(!r.ok||data.ok!==true)throw Error(data.error||"No se pudo completar la operación. Inténtalo de nuevo.");return data;
+}
 async function loadResolutionPreview(){
  try{
-  const r=await fetch(previewEndpoint,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});
-  if(!r.ok)return;
-  const data=await r.json();
-  if(data.ok===true&&data.preview&&Number.isInteger(data.preview.exam_id)&&Array.isArray(data.preview.questions)){resolutionPreview=data.preview;render();}
- }catch(_){/* Optional preview must never affect the catalogue. */}
+  const data=await resolutionApi("list");
+  resolutionAdmin=data.admin===true;resolutionIndex=new Map(data.items.map(x=>[x.examen_id,x]));
+  $("resolutionAdminPanel").hidden=!resolutionAdmin;
+  $("resolutionStats").textContent=resolutionAdmin?resolutionIndex.size+" resoluciones · "+[...resolutionIndex.values()].filter(x=>x.estado==="publicado").length+" publicadas":"";
+  render();
+  if(resolutionAdmin)refreshIncidentCount();
+ }catch(_){/* Optional feature must not affect catalogue */}
 }
-function openResolutionPreview(){
- if(!resolutionPreview)return;
- const existing=$("resolution-preview-dialog");if(existing){existing.showModal();return;}
- const d=elem("dialog","resolution-dialog");d.id="resolution-preview-dialog";d.setAttribute("aria-label","Resolución esquemática BCPOL");
- const head=elem("div","resolution-head"),headText=elem("div");
- headText.append(elem("p",null,"BCPOL · RESOLUCIÓN ESQUEMÁTICA"),elem("h2",null,resolutionPreview.title),elem("p",null,"Vista previa privada · 7 preguntas · 10 puntos"));
+function resolutionDialog(title,subtitle){
+ const d=elem("dialog","resolution-dialog");d.setAttribute("aria-label",title);
+ const head=elem("div","resolution-head"),headText=elem("div");headText.append(elem("p",null,"BCPOL · EXÁMENES OFICIALES"),elem("h2",null,title),elem("p",null,subtitle));
  const close=elem("button","resolution-close","Cerrar");close.type="button";close.addEventListener("click",()=>d.close());head.append(headText,close);
- const body=elem("div","resolution-body");
- body.append(elem("p","resolution-note","BORRADOR PARA REVISIÓN · No es la plantilla del tribunal. Fecha: "+resolutionPreview.updated+". Pulsa cada pregunta para desplegar su respuesta."));
- for(const [i,q] of resolutionPreview.questions.entries()){
-  const details=elem("details","resolution-question");details.open=i===0;
-  const summary=elem("summary",null,q.title);summary.append(elem("span",null,q.points));
-  const answer=elem("div","resolution-answer");answer.append(elem("span","kind",q.kind));
-  const ul=elem("ul");for(const item of q.items)ul.append(elem("li",null,item));
-  answer.append(ul);details.append(summary,answer);body.append(details);
+ const body=elem("div","resolution-body");d.addEventListener("close",()=>d.remove());d.append(head,body);document.body.append(d);d.showModal();return {d,body};
+}
+function labelSelect(label,options){const wrap=elem("label","resolution-field",label);const select=elem("select");for(const [v,t] of options){const op=elem("option",null,t);op.value=v;select.append(op);}wrap.append(select);return {wrap,select};}
+function addReportForm(body,p){
+ const details=elem("details","resolution-question report-box");details.append(elem("summary",null,"⚑ Comunicar una incidencia"));
+ const form=elem("form","resolution-form");
+ form.append(elem("p","resolution-note","¿Has detectado un posible error? Indica el apartado y explica el motivo. Tu usuario, el examen y la versión se registrarán para revisar la incidencia."));
+ const q=labelSelect("Pregunta",[[0,"General / toda la resolución"],...p.questions.map((x,i)=>[i+1,x.title])]);
+ const cat=labelSelect("Tipo de incidencia",[["normativa","Normativa o artículo"],["calificacion","Calificación jurídica"],["sancion","Sanción, pena, puntos o codificado"],["actuacion","Actuación policial o competencia"],["otra","Otra cuestión"]]);
+ const label=elem("label","resolution-field","Descripción (incluye la fuente si la conoces)");const input=elem("textarea");input.rows=4;input.required=true;input.minLength=10;input.maxLength=2000;label.append(input);
+ const send=elem("button","btn preview-btn","Enviar incidencia");send.type="submit";const status=elem("p","resolution-note");status.setAttribute("role","status");
+ form.append(q.wrap,cat.wrap,label,send,status);details.append(form);body.append(details);
+ form.addEventListener("submit",async e=>{e.preventDefault();send.disabled=true;status.textContent="Enviando…";try{await resolutionApi("report",{examen_id:p.exam_id,version:p.version,pregunta:Number(q.select.value),categoria:cat.select.value,descripcion:input.value});status.textContent="Incidencia registrada. Gracias por ayudarnos a mejorar BCPOL.";form.reset();if(resolutionAdmin)refreshIncidentCount();}catch(err){status.textContent=err.message;}finally{send.disabled=false;}});
+}
+async function openResolutionPreview(id){
+ const {d,body}=resolutionDialog("RESOLUCIÓN ESQUEMÁTICA","Consulta online · Sin descarga");
+ body.append(elem("p",null,"Cargando resolución…"));
+ try{
+  const data=await resolutionApi("detail",{examen_id:id});if(!d.isConnected)return;
+  const p=data.preview;body.replaceChildren();
+  body.append(elem("h3",null,p.title),elem("p","resolution-note",(p.estado==="publicado"?"RESOLUCIÓN BCPOL":p.estado==="revisado"?"REVISADA · PENDIENTE DE PUBLICACIÓN":"BORRADOR PARA REVISIÓN")+" · Versión "+p.version+" · "+new Date(p.updated).toLocaleDateString("es-ES")+" · No es la plantilla del tribunal."));
+  if(resolutionAdmin&&p.notas_revision)body.append(elem("p","resolution-note","Notas privadas: "+p.notas_revision));
+  const content=elem("div","resolution-protected");
+  for(const [i,q] of p.questions.entries()){
+   const details=elem("details","resolution-question");details.open=i===0;
+   const summary=elem("summary",null,q.title);summary.append(elem("span",null,q.points||""));
+   const answer=elem("div","resolution-answer");if(q.kind)answer.append(elem("span","kind",q.kind));
+   const ul=elem("ul");for(const item of q.items)ul.append(elem("li",null,item));
+   answer.append(ul);details.append(summary,answer);content.append(details);
+  }
+  for(const event of ["copy","cut","contextmenu","dragstart"])content.addEventListener(event,e=>e.preventDefault());
+  d.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["p","s"].includes(e.key.toLowerCase()))e.preventDefault();});
+  body.append(content);addReportForm(body,p);
+  if(resolutionAdmin&&p.estado==="revisado"){const publish=elem("button","btn preview-btn","Publicar para alumnos");publish.type="button";const status=elem("p","resolution-note");publish.addEventListener("click",async()=>{if(!confirm("¿Publicar esta versión revisada para los alumnos?"))return;publish.disabled=true;try{await resolutionApi("publish",{examen_id:p.exam_id,version:p.version});d.close();await loadResolutionPreview();}catch(e){status.textContent=e.message;publish.disabled=false;}});body.append(publish,status);}
+  body.append(elem("div","resolution-watermark","© BCPOL · Consulta online · Sin descarga"));
+ }catch(e){body.replaceChildren(elem("p",null,e.message));}
+}
+async function refreshIncidentCount(){try{const data=await resolutionApi("incidents");$("incidentCount").textContent="Incidencias pendientes ("+data.items.length+(data.items.length===200?"+":"")+")";}catch(_){$("incidentCount").textContent="Incidencias pendientes";}}
+async function openIncidents(){
+ const {d,body}=resolutionDialog("INCIDENCIAS DE RESOLUCIONES","Bandeja privada de administración");
+ body.append(elem("p",null,"Cargando…"));
+ async function draw(){
+  try{
+   const data=await resolutionApi("incidents");if(!d.isConnected)return;body.replaceChildren();
+   if(!data.items.length){body.append(elem("p",null,"No hay incidencias pendientes."));return;}
+   for(const inc of data.items){
+    const exam=docs.find(x=>x.id===inc.examen_id);
+    const card=elem("section","resolution-question incident-card");
+    card.append(elem("strong",null,"#"+inc.id+" · "+(exam?exam.municipio+" "+exam.anio:"Examen "+inc.examen_id)),elem("p","resolution-note","Pregunta "+(inc.pregunta||"general")+" · Versión "+inc.version_resolucion+" · "+inc.categoria+" · "+inc.usuario+" · "+new Date(inc.creada).toLocaleString("es-ES")),elem("p",null,inc.descripcion));
+    const see=elem("button","btn","Consultar resolución");see.type="button";see.addEventListener("click",()=>openResolutionPreview(inc.examen_id));
+    const note=elem("textarea");note.placeholder="Resultado de la revisión o corrección aplicada (obligatorio)";note.maxLength=2000;note.rows=2;
+    const actions=elem("div","incident-actions");const status=elem("p","resolution-note");
+    for(const [state,title] of [["resuelta","Marcar resuelta"],["descartada","Descartar"]]){const btn=elem("button","btn",title);btn.type="button";btn.addEventListener("click",async()=>{if(note.value.trim().length<3){status.textContent="Indica el resultado de la revisión.";return;}for(const x of actions.querySelectorAll("button"))x.disabled=true;try{await resolutionApi("close_incident",{id:inc.id,estado:state,nota:note.value});await draw();refreshIncidentCount();}catch(e){status.textContent=e.message;for(const x of actions.querySelectorAll("button"))x.disabled=false;}});actions.append(btn);}
+    card.append(see,note,actions,status);body.append(card);
+   }
+  }catch(e){body.replaceChildren(elem("p",null,e.message));}
  }
- body.append(elem("div","resolution-watermark","© BCPOL · Consulta privada · Sin descarga"));
- for(const event of ["copy","cut","contextmenu","dragstart"])d.addEventListener(event,e=>e.preventDefault());
- d.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["p","s","c"].includes(e.key.toLowerCase()))e.preventDefault();});
- d.addEventListener("close",()=>d.remove());
- d.append(head,body);document.body.append(d);d.showModal();
+ await draw();
 }
 
 let seen=new Set();
@@ -357,7 +410,7 @@ function render(){
      card.append(info);
      const actions=elem("div","actions"),url=safeDrive(d.drive_url);
      if(url){const a=elem("a","btn","📄 Ver examen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
-     if(resolutionPreview&&d.id===resolutionPreview.exam_id){const previewButton=elem("button","btn preview-btn","Ver resolución BCPOL · Prueba");previewButton.type="button";previewButton.addEventListener("click",openResolutionPreview);actions.append(previewButton);}
+     if(resolutionIndex.has(d.id)){const meta=resolutionIndex.get(d.id);const previewButton=elem("button","btn preview-btn",meta.estado==="publicado"?"Ver resolución BCPOL":meta.estado==="revisado"?"Ver resolución · Revisada":"Ver resolución · Borrador");previewButton.type="button";previewButton.addEventListener("click",()=>openResolutionPreview(d.id));actions.append(previewButton);}
      const label=elem("label","seen-label"),input=elem("input");
      input.type="checkbox";input.id="seen-"+d.id;input.checked=seen.has(d.id);input.disabled=saving.has(d.id);
      input.setAttribute("aria-label","Examen visto: "+d.titulo);
@@ -394,6 +447,7 @@ async function init(){
   $("status").hidden=true;$("library").hidden=false;render();loadResolutionPreview();
  }catch(e){fail(e.message||"No se pudo cargar el catálogo.");}
 }
+$("incidentCount").addEventListener("click",openIncidents);
 init();
 })();
 </script>
