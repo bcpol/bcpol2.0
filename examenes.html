@@ -189,7 +189,7 @@ async function openResolutionPreview(id){
   for(const [i,q] of p.questions.entries()){
    const details=elem("details","resolution-question");details.open=i===0;
    const summary=elem("summary",null,q.title);summary.append(elem("span",null,q.points||""));
-   const answer=elem("div","resolution-answer");if(q.kind)answer.append(elem("span","kind",q.kind));
+   const answer=elem("div","resolution-answer");
    const ul=elem("ul");for(const item of q.items)ul.append(elem("li",null,item));
    answer.append(ul);details.append(summary,answer);content.append(details);
   }
