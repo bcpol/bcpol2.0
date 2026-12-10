@@ -184,7 +184,6 @@ async function openResolutionPreview(id){
   const aiNotice=elem("div","resolution-ai-notice");
   aiNotice.append(elem("strong",null,"Resolución elaborada con inteligencia artificial"),elem("p",null,p.estado==="borrador"?"Borrador elaborado con IA siguiendo el método BCPOL, pendiente de completar su contraste con los apuntes y la normativa vigente. Puede contener errores.":"Resolución elaborada con IA a partir de los apuntes BCPOL y la normativa vigente. Puede contener errores."));
   const reportShortcut=elem("button","resolution-ai-report","Crear incidencia si detectas algún error en la resolución");reportShortcut.type="button";reportShortcut.addEventListener("click",()=>{const report=body.querySelector(".report-box");if(report){report.open=true;report.scrollIntoView({block:"start"});report.querySelector("select")?.focus({preventScroll:true});}});aiNotice.append(reportShortcut);body.append(aiNotice);
-  if(resolutionAdmin&&p.notas_revision)body.append(elem("p","resolution-note","Notas privadas: "+p.notas_revision));
   const content=elem("div","resolution-protected");
   for(const [i,q] of p.questions.entries()){
    const details=elem("details","resolution-question");details.open=i===0;
