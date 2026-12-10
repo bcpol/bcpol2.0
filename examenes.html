@@ -197,7 +197,8 @@ function resolutionItem(item){
   // Preserve any condition or service prefix in the original text; never invent facts or rearrange legal qualifications.
   if(m&&m.index<150){
    const tail=s.slice(m.index+m[0].length);
-   const end=tail.search(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])|;\s+(?=(?:multa|sanci[óo]n|pena|puntos|responsable|competente|codificado)\b)/i);
+   const ends=[tail.search(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/),tail.search(/;\s+(?=(?:multa|sanci[óo]n|pena|puntos|responsable|competente|codificado)\b)/i)].filter(n=>n>=0);
+   const end=ends.length?Math.min(...ends):-1;
    if(end>=0){
     const cut=m.index+m[0].length+end+1;
     heading=s.slice(0,cut).trim();
