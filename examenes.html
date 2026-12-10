@@ -84,6 +84,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .resolution-question summary{cursor:pointer;list-style-position:inside;padding:14px;font-weight:850;font-size:.86rem;color:#0d375b;line-height:1.5}
 .resolution-question summary span{float:right;color:var(--muted);font-size:.72rem;font-weight:650;margin-left:10px}
 .resolution-answer{padding:0 15px 13px}.resolution-answer ul{padding-left:19px;margin:9px 0 0;font-size:.88rem;line-height:1.65}.resolution-answer li+li{margin-top:5px}
+.resolution-answer .resolution-item+ .resolution-item{margin-top:12px}.resolution-answer .resolution-item strong{font-weight:750;color:#123b60}.resolution-legal-title{font-weight:750;line-height:1.5;color:#123b60}.resolution-legal-fields{margin:6px 0 4px 18px;padding-left:13px;border-left:2px solid #dce5ef}.resolution-field-line{overflow-wrap:anywhere;white-space:pre-wrap}.resolution-field-line+.resolution-field-line{margin-top:4px}@media(max-width:650px){.resolution-legal-fields{margin-left:9px;padding-left:9px}}
 .resolution-watermark{border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:.72rem;text-align:center}
 @media print{body:has(.resolution-dialog[open])>*{display:none!important}.resolution-dialog{display:none!important}}
 
@@ -174,6 +175,54 @@ function addReportForm(body,p){
  form.append(q.wrap,cat.wrap,label,send,status);details.append(form);body.append(details);
  form.addEventListener("submit",async e=>{e.preventDefault();send.disabled=true;status.textContent="Enviando…";try{await resolutionApi("report",{examen_id:p.exam_id,version:p.version,pregunta:Number(q.select.value),categoria:cat.select.value,descripcion:input.value});status.textContent="Incidencia registrada. Gracias por ayudarnos a mejorar BCPOL.";form.reset();if(resolutionAdmin)refreshIncidentCount();}catch(err){status.textContent=err.message;}finally{send.disabled=false;}});
 }
+function appendResolutionText(target,value){
+ const s=String(value).replace(/\bcodificado\s+quizpol\b/gi,"Codificado");
+ const parts=s.split(/(\*\*[^*\n]+\*\*|\b(?:INFRACCI[ÓO]N\s+(?:MUY\s+GRAVE|GRAVE|LEVE)|DELITO\s+(?:MENOS\s+GRAVE|GRAVE|LEVE))\b|\b(?:Art[íi]culo|Hecho|Conducta t[íi]pica|Ubicaci[óo]n(?: en el CP)?|Sanci[óo]n(?: legal)?|Multa|Pena|Puntos|Responsable|Competente|Codificado|Medida cautelar|Actuaci[óo]n policial|Observaci[óo]n|Matiz|Justificaci[óo]n)\s*:)/gi);
+ for(const [i,part] of parts.entries()){
+  if(!part)continue;
+  if(i%2===1)target.append(elem("strong",null,part.startsWith("**")?part.slice(2,-2):part));
+  else target.append(document.createTextNode(part));
+ }
+}
+function resolutionItem(item){
+ const li=elem("li","resolution-item");
+ const s=String(item).replace(/\r\n?/g,"\n").replace(/\bcodificado\s+quizpol\b/gi,"Codificado").trim();
+ const legal=/\b(?:INFRACCI[ÓO]N\s+(?:MUY\s+GRAVE|GRAVE|LEVE)|DELITO\s+(?:MENOS\s+GRAVE|GRAVE|LEVE))\b/;
+ const lines=s.split("\n").map(x=>x.trim()).filter(Boolean);
+ let heading="",rest=[];
+ if(lines.length>1&&legal.test(lines[0])){
+  heading=lines[0];rest=lines.slice(1);
+ }else if(lines.length===1){
+  const m=legal.exec(s);
+  // Preserve any condition or service prefix in the original text; never invent facts or rearrange legal qualifications.
+  if(m&&m.index<150){
+   const tail=s.slice(m.index+m[0].length);
+   const end=tail.search(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])|;\s+(?=(?:multa|sanci[óo]n|pena|puntos|responsable|competente|codificado)\b)/i);
+   if(end>=0){
+    const cut=m.index+m[0].length+end+1;
+    heading=s.slice(0,cut).trim();
+    const body=s.slice(cut).trim();
+    rest=body?[body]:[];
+   }
+  }
+ }
+ if(heading){
+  li.classList.add("resolution-legal");
+  const title=elem("div","resolution-legal-title");appendResolutionText(title,heading);li.append(title);
+  if(rest.length){
+   const details=elem("div","resolution-legal-fields");
+   for(const line of rest){
+    // Separate clear field labels in legacy prose while preserving every word and punctuation mark.
+    const fields=line.split(/(?<=[.;])\s+(?=(?:sanci[óo]n(?: legal)?|multa|pena|puntos|responsable|competente|codificado|medida cautelar|actuaci[óo]n policial|observaci[óo]n|matiz)(?:\s*:|\s+\d|\s+de\b|\s+con\b))/i);
+    for(const field of fields){const row=elem("div","resolution-field-line");appendResolutionText(row,field);details.append(row);}
+   }
+   li.append(details);
+  }
+ }else{
+  for(const line of lines){const row=elem("div","resolution-field-line");appendResolutionText(row,line);li.append(row);}
+ }
+ return li;
+}
 async function openResolutionPreview(id){
  const {d,body}=resolutionDialog("SOLUCIÓN BCPOL-IA","Consulta online · Sin descarga");
  body.append(elem("p",null,"Cargando resolución…"));
@@ -189,7 +238,7 @@ async function openResolutionPreview(id){
    const details=elem("details","resolution-question");details.open=i===0;
    const summary=elem("summary",null,q.title);summary.append(elem("span",null,q.points||""));
    const answer=elem("div","resolution-answer");
-   const ul=elem("ul");for(const item of q.items)ul.append(elem("li",null,item));
+   const ul=elem("ul");for(const item of q.items)ul.append(resolutionItem(item));
    answer.append(ul);details.append(summary,answer);content.append(details);
   }
   for(const event of ["copy","cut","contextmenu","dragstart"])content.addEventListener(event,e=>e.preventDefault());
