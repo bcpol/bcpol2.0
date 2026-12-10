@@ -456,9 +456,12 @@ function renderPlan(){
   const allKeys=new Set();
   const pick=(pairs)=>{const out=[];for(const p of pairs||[]){
     if(!p||!["trafico","administrativa","seguridad"].includes(p.materia))continue;
-    const k=p.materia+":"+p.tema_id,d=map.get(k);
+    const k=p.materia+":"+p.tema_id;
+    const archivo=safeDriveUrl(p.archivo_clase_url);
+    const titulo=typeof p.titulo_clase==="string"?p.titulo_clase.trim():"";
+    const d=map.get(k)||(archivo&&titulo?{materia:p.materia,tema_id:p.tema_id,titulo}:null);
     if(!d||allKeys.has(k))continue;
-    out.push({...d,archivo_clase_url:typeof p.archivo_clase_url==="string"?p.archivo_clase_url:null,titulo_clase:typeof p.titulo_clase==="string"?p.titulo_clase:null});allKeys.add(k);
+    out.push({...d,archivo_clase_url:archivo,titulo_clase:titulo||null});allKeys.add(k);
    }return out;};
   core=pick(w.lecturas);extra=pick(w.ampliaciones);
   core.sort((a,b)=>Number(scheduleMarks.has(keyDoc(a)))-Number(scheduleMarks.has(keyDoc(b)))||examScore(b,weights,level)-examScore(a,weights,level));
