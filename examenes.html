@@ -94,6 +94,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .resolution-form,.resolution-field{display:flex;flex-direction:column;gap:8px}.resolution-form{padding:0 15px 15px}.resolution-field{font-size:.82rem;font-weight:750}.resolution-field select,.resolution-field textarea,.incident-card textarea{width:100%;font:inherit;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}.resolution-form .btn{align-self:flex-start}.resolution-admin{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.resolution-admin strong{font-size:.85rem}.incident-card{padding:15px;overflow-wrap:anywhere}.incident-card textarea{display:block;margin:10px 0}.incident-actions{display:flex;gap:8px;flex-wrap:wrap}.report-box summary{color:#145381}
 .resolution-ai-notice{margin:0 0 16px;padding:13px 15px;border:1px solid #d5e2ef;border-left:3px solid #526e86;border-radius:10px;background:#f4f8fc;color:#25445f;font-size:.81rem;line-height:1.55}.resolution-ai-notice strong{display:block;color:#0d375b}.resolution-ai-notice p{margin:5px 0}.resolution-ai-report{background:none;border:0;padding:2px 0;color:#0d5b97;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;text-align:left}
 </style>
+<script defer src="acceso-diario.js?v=1"></script>
 </head>
 <body>
 <header><div class="top"><a class="brand" href="index.html#recursos"><img src="LOGO BC POL CUADRADO PNG.png" alt=""><span>BCPOL</span></a><a class="back" href="index.html#recursos">← Volver a BCPOL</a></div></header>
@@ -149,7 +150,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 @media(max-width:720px){.stGrid{grid-template-columns:minmax(0,1fr)}.stInside{padding:12px}}
 </style>
 <details class="panel" id="estadisticas">
- <summary>ESTADÍSTICAS DE EXÁMENES<small>Materias, casuísticas, evolución y provincias</small></summary>
+ <summary>ESTADÍSTICAS DE EXÁMENES<small>Materias y casuísticas más frecuentes</small></summary>
  <div class="stInside">
  <div class="stTop"><strong id="stTotal" aria-live="polite"></strong><label><input id="pendingOnly" type="checkbox">Solo pendientes de ver</label><button class="reset" type="button" id="goFilters">Filtrar por municipio, año o materia ↑</button></div>
  <p class="note">Se aplican los filtros del buscador. Pulsa una barra para ver los exámenes. Cada prueba cuenta una vez por categoría y puede aparecer en varias. Los porcentajes reflejan la frecuencia en la selección, sin predecir futuras convocatorias.</p>
@@ -459,15 +460,15 @@ function drawStats(list){
  const total=list.length,pending=list.filter(d=>!seen.has(d.id)).length,verified=list.filter(reviewed);
  $('stTotal').textContent=total+' exámenes · '+pending+' pendientes';
  const graphs=$('graphs');graphs.replaceChildren();
- $('statScope').textContent=total?'Materias según el catálogo, incluidas las clasificaciones preliminares. Casuísticas detectadas por palabras clave en '+verified.length+' de '+total+' exámenes con descripción verificada. Las barras por año y provincia indican el reparto de la selección.':'Sin coincidencias. Prueba a ampliar los filtros.';
+ $('statScope').textContent=total?'Materias según el catálogo, incluidas las clasificaciones preliminares. Casuísticas detectadas por palabras clave en '+verified.length+' de '+total+' exámenes con descripción verificada.':'Sin coincidencias. Prueba a ampliar los filtros.';
  if(!total)return;
- function group(title,entries,den=total,ordered=false){
+ function group(title,entries,den=total){
   const section=elem('section'),items=elem('div');
   section.append(elem('h3',null,title),items);graphs.append(section);
   const rows=entries.map(([label,match])=>[label,match,list.filter(match).length]);
-  if(!ordered)rows.sort((a,b)=>b[2]-a[2]||collator.compare(a[0],b[0]));
+  rows.sort((a,b)=>b[2]-a[2]||collator.compare(a[0],b[0]));
   for(const [label,match,n] of rows){
-   if(!n&&!ordered)continue;
+   if(!n)continue;
    const button=elem('button','stRow'),line=elem('span'),bar=elem('i'),fill=elem('em');
    button.type='button';button.disabled=!n;
    const pct=n*100/den;
@@ -482,9 +483,6 @@ function drawStats(list){
  for(const d of list)for(const m of d.materias)if(m)subjects.set(m,x=>x.materias.includes(m));
  group('Materias más frecuentes',[...subjects]);
  group('Casuísticas · '+verified.length+' verificados',cases.map(c=>[c.label,d=>reviewed(d)&&matchesCase(d,c.id)]),verified.length);
- const end=Number($('year').value)||new Date().getFullYear();
- group($('year').value?'Año seleccionado':'Evolución · últimos 5 años',Array.from({length:$('year').value?1:5},(_,i)=>[String(end-i),d=>d.anio===end-i]),total,true);
- group('Comparativa provincial',[...Object.keys(provinceGroups),''].map(p=>[p||'Sin provincia asignada',d=>provinceOf(d.municipio)===p]));
 }
 function selection(){
  const base=filtered(baseFiltered());
