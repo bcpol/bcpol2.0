@@ -76,6 +76,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .preview-btn:hover,.preview-btn:focus-visible{background:#145381;color:white}
 .resolution-dialog{border:1px solid var(--line);border-radius:20px;padding:0;width:min(760px,94vw);max-height:88vh;overflow:auto;color:var(--ink);box-shadow:0 20px 70px #06182b55}
 .resolution-dialog::backdrop{background:#06182b99}
+.exam-online-dialog{width:min(980px,96vw);max-height:92vh;max-height:92dvh}.exam-online-dialog .resolution-body{padding:14px 18px}.exam-online-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.exam-online-tools .resolution-note{margin:0;flex:1;min-width:170px}.exam-online-frame{display:block;width:100%;height:68vh;height:68dvh;min-height:240px;border:1px solid var(--line);border-radius:12px;background:#f1f6fa}@media(max-width:650px){.exam-online-dialog .resolution-head{padding:14px}.exam-online-dialog .resolution-body{padding:10px}.exam-online-frame{height:64dvh}.exam-online-tools .btn{width:auto;min-height:40px}}
 .resolution-head{position:sticky;top:0;background:var(--navy);color:white;padding:19px 22px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;z-index:1}
 .resolution-head h2{margin:5px 0;font-size:1.2rem}.resolution-head p{margin:0;color:#d3e7fb;font-size:.78rem}.resolution-close{font:inherit;color:white;border:1px solid #678099;border-radius:8px;background:transparent;cursor:pointer;padding:7px 12px}
 .resolution-body{padding:18px 22px;user-select:none;-webkit-user-select:none}
@@ -100,7 +101,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 <main>
   <span class="eyebrow">Biblioteca de supuestos · Policía Local de Andalucía</span>
   <h1>EXÁMENES OFICIALES</h1>
-  <p class="subtitle">Busca exámenes por provincia, año, municipio, materias y casuísticas reales. Combina dos materias para localizar pruebas que incluyan ambas y abre el PDF original desde Google Drive.</p>
+  <p class="subtitle">Busca exámenes por provincia, año, municipio, materias y casuísticas reales. Combina dos materias para localizar pruebas que incluyan ambas. Consulta el examen online dentro de BCPOL o abre el PDF original desde Google Drive.</p>
   <div id="status" role="status">Comprobando tu acceso y cargando los exámenes…</div>
   <section id="library" hidden>
     <div id="resolutionAdminPanel" class="panel resolution-admin" hidden><div><strong>GESTIÓN DE RESOLUCIONES BCPOL</strong><p id="resolutionStats" class="resolution-note"></p></div><button id="incidentCount" type="button" class="btn preview-btn">Incidencias pendientes</button></div>
@@ -162,6 +163,18 @@ function resolutionDialog(title,subtitle){
  const head=elem("div","resolution-head"),headText=elem("div");headText.append(elem("p",null,"BCPOL · EXÁMENES OFICIALES"),elem("h2",null,title),elem("p",null,subtitle));
  const close=elem("button","resolution-close","Cerrar");close.type="button";close.addEventListener("click",()=>d.close());head.append(headText,close);
  const body=elem("div","resolution-body");d.addEventListener("close",()=>d.remove());d.append(head,body);document.body.append(d);d.showModal();return {d,body};
+}
+function openExamOnline(exam,url){
+ const valid=safeDrive(url);if(!valid)return;
+ const preview=new URL(valid);preview.pathname=preview.pathname.replace(/\/view$/,"/preview");
+ const {d,body}=resolutionDialog("EXAMEN OFICIAL","Consulta online · Enunciado original");
+ d.classList.add("exam-online-dialog");
+ body.append(elem("h3",null,exam.municipio+" · "+exam.anio));
+ const tools=elem("div","exam-online-tools");
+ tools.append(elem("p","resolution-note","Si el visor no carga o solicita acceso, abre el PDF original con tu cuenta de Google autorizada."));
+ const original=elem("a","btn","📄 Abrir PDF original");original.href=valid;original.target="_blank";original.rel="noopener noreferrer";tools.append(original);
+ const frame=elem("iframe","exam-online-frame");frame.title="Enunciado original: "+exam.titulo;frame.src=preview.href;frame.referrerPolicy="strict-origin-when-cross-origin";frame.setAttribute("allowfullscreen","");
+ body.append(tools,frame);
 }
 function labelSelect(label,options){const wrap=elem("label","resolution-field",label);const select=elem("select");for(const [v,t] of options){const op=elem("option",null,t);op.value=v;select.append(op);}wrap.append(select);return {wrap,select};}
 function addReportForm(body,p){
@@ -462,7 +475,7 @@ function render(){
      info.append(elem("small","item-verification"+(revisado?" revisado":""),revisado?"✓ Materias contrastadas con el PDF original":"Clasificación preliminar · pendiente de revisión individual"));
      card.append(info);
      const actions=elem("div","actions"),url=safeDrive(d.drive_url);
-     if(url){const a=elem("a","btn","📄 Ver examen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
+     if(url){const online=elem("button","btn preview-btn","VER EXAMEN ONLINE");online.type="button";online.setAttribute("aria-label","Ver examen online: "+d.titulo);online.addEventListener("click",()=>openExamOnline(d,url));const a=elem("a","btn","📄 Ver PDF");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(online,a);}
      if(resolutionIndex.has(d.id)){const meta=resolutionIndex.get(d.id);const previewButton=elem("button","btn preview-btn",meta.estado==="publicado"?"VER SOLUCIÓN BCPOL-IA":meta.estado==="revisado"?"VER SOLUCIÓN BCPOL-IA · Revisada":"VER SOLUCIÓN BCPOL-IA · Borrador");previewButton.type="button";previewButton.addEventListener("click",()=>openResolutionPreview(d.id));actions.append(previewButton);}
      const label=elem("label","seen-label"),input=elem("input");
      input.type="checkbox";input.id="seen-"+d.id;input.checked=seen.has(d.id);input.disabled=saving.has(d.id);
