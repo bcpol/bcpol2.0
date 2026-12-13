@@ -126,6 +126,38 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
       </div>
       <p class="note">Las casuísticas se detectan mediante coincidencias en las descripciones verificadas de cada examen; son una ayuda de búsqueda, no una clasificación adicional. Al combinar dos materias, ambas aparecen en el mismo examen, aunque no necesariamente en la misma pregunta. Los PDF conservan sus permisos originales de Google Drive.</p>
     </div>
+<style>
+#estadisticas{scroll-margin-top:85px;padding:0;overflow:hidden}
+#estadisticas summary{cursor:pointer;background:linear-gradient(115deg,#082640,#104a89);color:white;padding:18px;font-size:.95rem;font-weight:850}
+#estadisticas summary small{display:block;color:#cae7ff;margin:5px 0 0 18px;font-weight:500}
+.stInside{padding:16px}
+.stTop{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.stTop label{display:flex;gap:7px;align-items:center;cursor:pointer;text-transform:none;letter-spacing:0;font-size:.9rem}
+#pendingOnly{width:18px;height:18px;margin:0}
+.stGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:15px 0}
+.stGrid section{background:#f2f7fc;border-radius:14px;padding:13px}
+.stGrid h3{margin:0 0 10px;font-size:1rem}
+.stGrid section>div{max-height:300px;overflow:auto}
+.stRow{display:block;text-align:left;width:100%;border:0;padding:9px 5px;background:none;color:#153a61;font:inherit;font-weight:650;font-size:.86rem;cursor:pointer}
+.stRow:hover,.stRow:focus-visible{background:#e2eefc}
+.stRow span{display:flex;justify-content:space-between;align-items:baseline;gap:9px;overflow-wrap:anywhere}
+.stRow b{white-space:nowrap;color:#08559c;font-size:.8rem}
+.stRow i{display:block;background:#d9e7f4;border-radius:6px;margin-top:6px;height:6px}
+.stRow em{display:block;background:linear-gradient(90deg,#145aaf,#279ddb);height:100%;border-radius:6px}
+#drill{margin:8px 0;padding:10px 15px;border:1px solid #b1d1f6;border-radius:15px;background:#edf6ff;color:#07467f;cursor:pointer;font-weight:700}
+#count{scroll-margin-top:95px}
+@media(max-width:720px){.stGrid{grid-template-columns:minmax(0,1fr)}.stInside{padding:12px}}
+</style>
+<details class="panel" id="estadisticas">
+ <summary>ESTADÍSTICAS DE EXÁMENES<small>Materias, casuísticas, evolución y provincias</small></summary>
+ <div class="stInside">
+ <div class="stTop"><strong id="stTotal" aria-live="polite"></strong><label><input id="pendingOnly" type="checkbox">Solo pendientes de ver</label><button class="reset" type="button" id="goFilters">Filtrar por municipio, año o materia ↑</button></div>
+ <p class="note">Se aplican los filtros del buscador. Pulsa una barra para ver los exámenes. Cada prueba cuenta una vez por categoría y puede aparecer en varias. Los porcentajes reflejan la frecuencia en la selección, sin predecir futuras convocatorias.</p>
+ <div class="stGrid" id="graphs"></div>
+ <p id="statScope" class="note"></p>
+ </div>
+</details>
+<button type="button" id="drill" hidden></button>
     <div class="summary"><strong id="count" aria-live="polite"></strong><span id="applied" class="applied" aria-live="polite"></span><button class="reset" type="button" id="reset">Limpiar filtros</button></div>
     <div class="list" id="list"></div>
   </section>
@@ -296,6 +328,7 @@ async function mark(id,next){
   if(!response.ok || (await response.json()).ok!==true)throw Error();
   if(next)seen.add(id);else seen.delete(id);
   updateProgress();
+  if($("pendingOnly").checked)render();else drawStats(selection());
  }catch(_){errors.set(id,"No se ha confirmado el cambio. Vuelve a intentarlo.");}
  finally{saving.delete(id);syncMark(id);}
 }
@@ -303,13 +336,13 @@ const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
 // Correspondencia de los municipios que integran el catálogo actual de exámenes oficiales.
 const provinceGroups={
  "Almería": "ABLA|ALMERÍA|BALANEGRA|BENAHADUZ|EL EJIDO|FIÑANA|GÁDOR|MOJÁCAR|OLULA DEL RÍO|ROQUETAS DE MAR|SORBAS|VÉLEZ RUBIO|VERA|VIATOR",
- "Cádiz": "ALCALÁ DE LOS GAZULES|ALCALÁ DEL VALLE|ALGECIRAS|ARCOS DE LA FRONTERA|BARBATE|BENALUP - CASAS VIEJAS|CASTELLAR DE LA FRONTERA|CHIPIONA|CONIL DE LA FRONTERA|EL PUERTO DE SANTA MARÍA|ESPERA|JIMENA DE LA FRONTERA|LA LÍNEA|LA LÍNEA DE LA CONCEPCIÓN|MEDINA SIDONIA|PUERTO REAL|ROTA|SAN FERNANDO|SAN ROQUE|TARIFA|TREBUJENA|UBRIQUE|VILLAMARTÍN",
+ "Cádiz": "CÁDIZ|ALCALÁ DE LOS GAZULES|ALCALÁ DEL VALLE|ALGECIRAS|ARCOS DE LA FRONTERA|BARBATE|BENALUP - CASAS VIEJAS|CASTELLAR DE LA FRONTERA|CHIPIONA|CONIL DE LA FRONTERA|EL PUERTO DE SANTA MARÍA|ESPERA|JIMENA DE LA FRONTERA|LA LÍNEA|LA LÍNEA DE LA CONCEPCIÓN|MEDINA SIDONIA|PUERTO REAL|ROTA|SAN FERNANDO|SAN ROQUE|TARIFA|TREBUJENA|UBRIQUE|VILLAMARTÍN",
  "Córdoba": "AGUILAR DE LA FRONTERA|ALMODÓVAR DEL RÍO|BAENA|BUJALANCE|CAÑETE DE LAS TORRES|CÓRDOBA|DOÑA MENCÍA|FERNÁN NÚÑEZ|FUENTE PALMERA|HINOJOSA DEL DUQUE|LA CARLOTA|LUQUE|MONTALBÁN|MORILES|PALMA DEL RÍO|PEDRO ABAD|POSADAS|PRIEGO DE CÓRDOBA|PUENTE GENIL|RUTE|VILLA DEL RÍO|VILLAFRANCA DE CÓRDOBA",
  "Granada": "ALBOLOTE|ALHAMA DE GRANADA|ALHENDÍN|ALMUÑÉCAR|ARMILLA|BAZA|CANILES|CENES DE LA VEGA|CIJUELA|CUEVAS DEL CAMPO|CÚLLAR|CÚLLAR VEGA|DARRO|GÓJAR|GRANADA|GUADIX|GUALCHOS|HUÉTOR TÁJAR|ÍLLORA|LAS GABIAS|LA ZUBIA|LOJA|MONACHIL|MONTEFRÍO|MONTEJÍCAR|MOTRIL|OGÍJARES|ÓRGIVA|PINOS PUENTE|POLOPOS-LA MAMOLA|SALOBREÑA|SANTA FE|ZAFARRAYA|ZAGRA",
  "Huelva": "ALJARAQUE|ALMONASTER LA REAL|ALMONTE|CARTAYA|GIBRALEÓN|ISLA CRISTINA|LEPE|MOGUER|PUNTA UMBRÍA|ROCIANA DEL CONDADO|TRIGUEROS|VILLARRASA",
  "Jaén": "ALCALÁ LA REAL|ALCAUDETE|ANDÚJAR|ARJONA|ARJONILLA|BAEZA|BAILÉN|BEDMAR Y GARCÍEZ|BEGÍJAR|BÉLMEZ DE LA MORALEDA|CAMBIL|CASTELLAR|CAZORLA|CHILLUÉVAR|HUELMA|IBROS|JAÉN|JÓDAR|LA CAROLINA|LINARES|LUPIÓN|MANCHA REAL|MARTOS|MENGÍBAR|PORCUNA|POZO ALCÓN|SANTO TOMÉ|TORREDELCAMPO|TORREDONJIMENO|TORREPEROGIL|VALDEPEÑAS DE JAÉN|VILLACARRILLO",
  "Málaga": "ALGARROBO|ALMARGEN|ÁLORA|ARCHIDONA|ARRIATE|BENALMÁDENA|BENAMOCARRA|CÁRTAMA|COLMENAR|CUEVAS BAJAS|CUEVAS DEL BECERRO|ESTEPONA|FRIGILIANA|FUENGIROLA|ISTÁN|MÁLAGA|MARBELLA|MIJAS|MOLLINA|MONDA|NERJA|OJÉN|RINCÓN DE LA VICTORIA|RONDA|TORROX|VÉLEZ-MÁLAGA|VILLANUEVA DEL ROSARIO",
- "Sevilla": "ALBAIDA DEL ALJARAFE|ALCALÁ DEL RÍO|ARAHAL|BRENES|BURGUILLOS|CAMAS|CANTILLANA|CARMONA|CORIA DEL RÍO|DOS HERMANAS|EL PALMAR DE TROYA|EL RUBIO|EL VISO DEL ALCOR|ESTEPA|GUILLENA|HERRERA|ISLA MAYOR|LA CAMPANA|LA PUEBLA DE CAZALLA|LA PUEBLA DEL RÍO|LA RINCONADA|LEBRIJA|LORA DEL RÍO|LOS PALACIOS Y VILLAFRANCA|MAIRENA DEL ALCOR|OLIVARES|OSUNA|PEDRERA|PILAS|SAN JUAN DE AZNALFARACHE|SANTIPONCE|SEVILLA|TOMARES|UTRERA|VALENCINA|VALENCINA DE LA CONCEPCIÓN|VILLAVERDE DEL RÍO"
+ "Sevilla": "ALCALÁ DE GUADAÍRA|LANTEJUELA|LAS CABEZAS DE SAN JUAN|ALBAIDA DEL ALJARAFE|ALCALÁ DEL RÍO|ARAHAL|BRENES|BURGUILLOS|CAMAS|CANTILLANA|CARMONA|CORIA DEL RÍO|DOS HERMANAS|EL PALMAR DE TROYA|EL RUBIO|EL VISO DEL ALCOR|ESTEPA|GUILLENA|HERRERA|ISLA MAYOR|LA CAMPANA|LA PUEBLA DE CAZALLA|LA PUEBLA DEL RÍO|LA RINCONADA|LEBRIJA|LORA DEL RÍO|LOS PALACIOS Y VILLAFRANCA|MAIRENA DEL ALCOR|OLIVARES|OSUNA|PEDRERA|PILAS|SAN JUAN DE AZNALFARACHE|SANTIPONCE|SEVILLA|TOMARES|UTRERA|VALENCINA|VALENCINA DE LA CONCEPCIÓN|VILLAVERDE DEL RÍO"
 };
 const municipalityProvince=new Map(Object.entries(provinceGroups).flatMap(([province,cities])=>cities.split("|").map(city=>[normalize(city),province])));
 const provinceOf=city=>municipalityProvince.get(normalize(city))||"";
@@ -414,13 +447,60 @@ function renderQuickCases(base){
   button.type="button";
   button.setAttribute("aria-pressed",String($("case").value===id));
   button.append(document.createTextNode(c.label+" "),elem("span","quick-count",String(n)));
-  button.addEventListener("click",()=>{$("case").value=$("case").value===id?"":id;render()});
+  button.addEventListener("click",()=>{drill=null;$("case").value=$("case").value===id?"":id;render()});
   frag.append(button);
  }
  $("quickCases").replaceChildren(frag);
 }
+let drill=null;
+const reviewed=d=>d.clasificacion==='verificada'&&Array.isArray(d.materias_detalladas)&&d.materias_detalladas.length>0;
+function drawStats(list){
+ if(!$('estadisticas').open)return;
+ const total=list.length,pending=list.filter(d=>!seen.has(d.id)).length,verified=list.filter(reviewed);
+ $('stTotal').textContent=total+' exámenes · '+pending+' pendientes';
+ const graphs=$('graphs');graphs.replaceChildren();
+ $('statScope').textContent=total?'Materias según el catálogo, incluidas las clasificaciones preliminares. Casuísticas detectadas por palabras clave en '+verified.length+' de '+total+' exámenes con descripción verificada. Las barras por año y provincia indican el reparto de la selección.':'Sin coincidencias. Prueba a ampliar los filtros.';
+ if(!total)return;
+ function group(title,entries,den=total,ordered=false){
+  const section=elem('section'),items=elem('div');
+  section.append(elem('h3',null,title),items);graphs.append(section);
+  const rows=entries.map(([label,match])=>[label,match,list.filter(match).length]);
+  if(!ordered)rows.sort((a,b)=>b[2]-a[2]||collator.compare(a[0],b[0]));
+  for(const [label,match,n] of rows){
+   if(!n&&!ordered)continue;
+   const button=elem('button','stRow'),line=elem('span'),bar=elem('i'),fill=elem('em');
+   button.type='button';button.disabled=!n;
+   const pct=n*100/den;
+   line.append(label,elem('b',null,n+' · '+pct.toLocaleString('es-ES',{maximumFractionDigits:1})+' %'));
+   fill.style.width=pct+'%';bar.append(fill);button.append(line,bar);
+   button.onclick=()=>{drill={label,match};render();$('count').scrollIntoView();$('drill').focus({preventScroll:true})};
+   items.append(button);
+  }
+  if(!items.childElementCount)items.textContent='Sin coincidencias en esta selección.';
+ }
+ const subjects=new Map();
+ for(const d of list)for(const m of d.materias)if(m)subjects.set(m,x=>x.materias.includes(m));
+ group('Materias más frecuentes',[...subjects]);
+ group('Casuísticas · '+verified.length+' verificados',cases.map(c=>[c.label,d=>reviewed(d)&&matchesCase(d,c.id)]),verified.length);
+ const end=Number($('year').value)||new Date().getFullYear();
+ group($('year').value?'Año seleccionado':'Evolución · últimos 5 años',Array.from({length:$('year').value?1:5},(_,i)=>[String(end-i),d=>d.anio===end-i]),total,true);
+ group('Comparativa provincial',[...Object.keys(provinceGroups),''].map(p=>[p||'Sin provincia asignada',d=>provinceOf(d.municipio)===p]));
+}
+function selection(){
+ const base=filtered(baseFiltered());
+ return $('pendingOnly').checked?base.filter(d=>!seen.has(d.id)):base;
+}
+$('estadisticas').ontoggle=()=>drawStats(selection());
+$('pendingOnly').onchange=()=>{drill=null;render()};
+$('goFilters').onclick=()=>{$('province').scrollIntoView({block:'center'});$('province').focus({preventScroll:true})};
+$('drill').onclick=()=>{drill=null;render();$('estadisticas').open=true;$('estadisticas').scrollIntoView()};
+document.addEventListener('input',e=>{if(['year','province','city','subject','subject2','case','search'].includes(e.target.id))drill=null},true);
 function render(){
- const base=baseFiltered(),found=filtered(base);
+ const base=baseFiltered(),pool=filtered(base),list=$("pendingOnly").checked?pool.filter(d=>!seen.has(d.id)):pool;
+ const found=drill?list.filter(drill.match):list;
+ $("drill").hidden=!drill&&!$("pendingOnly").checked;
+ $("drill").textContent=(drill?drill.label+" · ":"")+($("pendingOnly").checked?"Solo pendientes · ":"")+"Volver a estadísticas ↑";
+ drawStats(list);
  renderQuickCases(base);
  $("count").textContent=found.length+" de "+docs.length+" exámenes";
  $("applied").textContent=$("case").value?"Casuística: "+byCase($("case").value).label:"";
@@ -480,7 +560,7 @@ function render(){
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 ["search","year","city","subject","subject2","case"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",render));
 $("province").addEventListener("change",()=>{refreshCities();render()});
-$("reset").addEventListener("click",()=>{["search","year","province","city","subject","subject2","case"].forEach(id=>$(id).value="");refreshCities();render()});
+$("reset").addEventListener("click",()=>{drill=null;$("pendingOnly").checked=false;["search","year","province","city","subject","subject2","case"].forEach(id=>$(id).value="");refreshCities();render()});
 async function init(){
  if(!token){fail("Para ver los exámenes oficiales necesitas iniciar sesión.");return;}
  try{
@@ -498,6 +578,7 @@ async function init(){
   selectOptions("subject2",subjects);
   for(const c of cases){const op=document.createElement("option");op.value=c.id;op.textContent=c.label;$("case").append(op)}
   $("status").hidden=true;$("library").hidden=false;render();loadResolutionPreview();
+  if(location.hash==="#estadisticas"){$("estadisticas").open=true;drawStats(selection());$("estadisticas").scrollIntoView()}
  }catch(e){fail(e.message||"No se pudo cargar el catálogo.");}
 }
 $("incidentCount").addEventListener("click",openIncidents);
