@@ -608,7 +608,7 @@ footer{margin-top:70px;background:var(--navy);color:#b9cada}.footer-inner{width:
 #miPanel #mpName{font-size:23px;overflow-wrap:anywhere}
 #miPanel a{color:inherit;text-decoration:none;font-weight:750}
 #miPanel .mpGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px}
-#miPanel .mpGrid a{padding:14px;background:#eff6ff;border-radius:13px;font-size:13px;color:#365575}
+#miPanel .mpGrid > *{padding:14px;font-weight:750;background:#eff6ff;border-radius:13px;font-size:13px;color:#365575}
 #miPanel .mpGrid a:hover{background:#deedff}
 #miPanel b{display:block;font-size:21px;color:#084b92;margin-top:5px}
 #miPanel .mpFoot{background:#f6faff;color:#0757aa;border-top:1px solid #dbe8f6}
@@ -616,7 +616,7 @@ footer{margin-top:70px;background:var(--navy);color:#b9cada}.footer-inner{width:
 #mpDay div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #e6eef7}
 #mpDay span{white-space:nowrap;color:#125995}
 #mpDay div:last-child{border:0}
-@media(max-width:680px){#miPanel .mpGrid{grid-template-columns:1fr 1fr;padding:12px;gap:7px}#miPanel .mpGrid a{padding:10px}#miPanel .mpHead,#miPanel .mpFoot{padding:15px}#mpDay{padding:4px 15px 12px;font-size:14px}}
+@media(max-width:680px){#miPanel .mpGrid{grid-template-columns:1fr 1fr;padding:12px;gap:7px}#miPanel .mpGrid > *{padding:10px}#miPanel .mpHead,#miPanel .mpFoot{padding:15px}#mpDay{padding:4px 15px 12px;font-size:14px}}
 </style>
 <div id="miPanel" hidden>
  <div class="mpHead"><div><small>MI PANEL DE ESTUDIO</small><strong id="mpName"></strong></div><a id="mpClass" href="#calendario"></a></div>
@@ -624,7 +624,7 @@ footer{margin-top:70px;background:var(--navy);color:#b9cada}.footer-inner{width:
  <a href="apuntes.html">Apuntes estudiados<b id="mpNotes"></b></a>
  <a href="examenes.html">Exámenes vistos<b id="mpEx"></b></a>
  <a href="aula.html">Clases vistas<b id="mpLessons"></b></a>
- <a href="apuntes.html">Racha de días marcando apuntes<b id="mpRun"></b></a>
+ <div title="Días consecutivos de acceso a BCPOL">Racha de acceso<b id="mpRun"></b></div>
  </div>
  <div id="mpDay" aria-live="polite"></div>
  <div class="mpFoot"><a href="mi-preparador.html#schedule">Ver mi agenda →</a><a href="examenes.html#estadisticas">Estadísticas de exámenes →</a></div>
@@ -655,6 +655,7 @@ const panelAlumno=(()=>{
    }catch{}
    if(!signal.aborted)el(id).textContent=result;
   }
+  metric('mpRun','web-access','visit',d=>Number.isInteger(d.days)&&d.days>0?d.days+(d.days===1?' día':' días'):'—');
   metric('mpEx','examenes','list',d=>{
    const seen=new Set(d.vistos),list=d.examenes.filter(x=>Number.isInteger(x.id)&&Number.isInteger(x.anio)&&typeof x.municipio==='string'&&typeof x.titulo==='string'&&Array.isArray(x.materias));
    if(!signal.aborted){el('mpCount').textContent=list.length;el('mpCities').textContent=new Set(list.map(x=>x.municipio)).size}
@@ -669,7 +670,7 @@ const panelAlumno=(()=>{
   function finish(data){
    if(signal.aborted)return;
    clearTimeout(timer);frame.remove();
-   el('mpNotes').textContent=data?.notes||'—';el('mpRun').textContent=data?data.run+(data.run===1?' día':' días'):'—';
+   el('mpNotes').textContent=data?.notes||'—';
    day.replaceChildren();
    if(!data){day.textContent='Agenda no disponible. Consulta tu acceso al planning.';return}
    if(!data.profile){const a=document.createElement('a');a.href='mi-preparador.html';a.textContent='Configura tus días de estudio para ver aquí tu agenda →';day.append(a);return}
