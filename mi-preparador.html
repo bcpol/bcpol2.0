@@ -107,6 +107,7 @@ fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:800;margin:0 0 10px
 .reset-progress button:disabled{opacity:.45;cursor:default}
 .reset-progress small{font-size:.74rem;color:var(--muted)}
 </style>
+<script defer src="acceso-diario.js?v=1"></script>
 </head>
 <body>
 <header><div class="bar"><a class="brand" href="index.html"><img src="LOGO BC POL CUADRADO PNG.png" alt="Logo BCPOL"><span>BCPOL · PREPARADOR PERSONAL</span></a><a class="back" href="index.html">Volver a BCPOL</a></div></header>
@@ -782,16 +783,13 @@ async function init(){
   $("status").hidden=true;$("content").hidden=false;
   buildProgress(data);renderPlan();
   if(summary){
-   const today=madridYmd(new Date()),dates=new Set((data.progreso||[]).filter(p=>p.estudiado_en&&Number.isFinite(Date.parse(p.estudiado_en))).map(p=>madridYmd(new Date(p.estudiado_en))));
-   let run=0,stamp=Date.parse(today+'T12:00:00Z');
-   if(!dates.has(today))stamp-=86400000;
-   while(dates.has(madridYmd(new Date(stamp)))){run++;stamp-=86400000}
+   const today=madridYmd(new Date());
    const tasks=Array.from(document.querySelectorAll('#schedule [data-date="'+today+'"] .day-task'),row=>{
     const tag=row.querySelector('.type').textContent,title=row.querySelector('.detail strong').textContent;
     const time=row.querySelector('.detail small').textContent.match(/^[^·]*?\d+ min|^\d+:\d+ h/)?.[0]||'';
     return [(tag==='CLASE'&&title.startsWith('CLASE ')?'':tag+' · ')+title,time];
    });
-   summary({notes:$('progress-percent').textContent.split(' · ')[0].replace(' de ',' / '),run,tasks,profile:!!data.perfil});
+   summary({notes:$('progress-percent').textContent.split(' · ')[0].replace(' de ',' / '),tasks,profile:!!data.perfil});
   }else if(location.hash==='#schedule')$('schedule').scrollIntoView();
  }catch(err){if(summary)summary(null);$("status").textContent=err.message||"No se pudo consultar tu planificación";}
 }
