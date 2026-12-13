@@ -76,7 +76,6 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .preview-btn:hover,.preview-btn:focus-visible{background:#145381;color:white}
 .resolution-dialog{border:1px solid var(--line);border-radius:20px;padding:0;width:min(760px,94vw);max-height:88vh;overflow:auto;color:var(--ink);box-shadow:0 20px 70px #06182b55}
 .resolution-dialog::backdrop{background:#06182b99}
-.exam-online-dialog{width:min(980px,96vw);max-height:92vh;max-height:92dvh}.exam-online-dialog .resolution-body{padding:14px 18px}.exam-online-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.exam-online-tools .resolution-note{margin:0;flex:1;min-width:170px}.exam-online-frame{display:block;width:100%;height:68vh;height:68dvh;min-height:240px;border:1px solid var(--line);border-radius:12px;background:#f1f6fa}@media(max-width:650px){.exam-online-dialog .resolution-head{padding:14px}.exam-online-dialog .resolution-body{padding:10px}.exam-online-frame{height:64dvh}.exam-online-tools .btn{width:auto;min-height:40px}}
 .resolution-head{position:sticky;top:0;background:var(--navy);color:white;padding:19px 22px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;z-index:1}
 .resolution-head h2{margin:5px 0;font-size:1.2rem}.resolution-head p{margin:0;color:#d3e7fb;font-size:.78rem}.resolution-close{font:inherit;color:white;border:1px solid #678099;border-radius:8px;background:transparent;cursor:pointer;padding:7px 12px}
 .resolution-body{padding:18px 22px;user-select:none;-webkit-user-select:none}
@@ -94,7 +93,6 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 .resolution-protected{user-select:none;-webkit-user-select:none}
 .resolution-form,.resolution-field{display:flex;flex-direction:column;gap:8px}.resolution-form{padding:0 15px 15px}.resolution-field{font-size:.82rem;font-weight:750}.resolution-field select,.resolution-field textarea,.incident-card textarea{width:100%;font:inherit;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}.resolution-form .btn{align-self:flex-start}.resolution-admin{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.resolution-admin strong{font-size:.85rem}.incident-card{padding:15px;overflow-wrap:anywhere}.incident-card textarea{display:block;margin:10px 0}.incident-actions{display:flex;gap:8px;flex-wrap:wrap}.report-box summary{color:#145381}
 .resolution-ai-notice{margin:0 0 16px;padding:13px 15px;border:1px solid #d5e2ef;border-left:3px solid #526e86;border-radius:10px;background:#f4f8fc;color:#25445f;font-size:.81rem;line-height:1.55}.resolution-ai-notice strong{display:block;color:#0d375b}.resolution-ai-notice p{margin:5px 0}.resolution-ai-report{background:none;border:0;padding:2px 0;color:#0d5b97;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;text-align:left}
-.exam-native-content{font-size:.9rem;line-height:1.65;overflow-wrap:anywhere}.exam-native-section{padding:16px}.exam-native-heading{margin:0 0 12px;color:#0d375b;font-size:.95rem;line-height:1.5}.exam-native-text{white-space:pre-wrap;overflow-wrap:anywhere}.exam-native-section+.exam-native-section{margin-top:12px}
 </style>
 </head>
 <body>
@@ -102,7 +100,7 @@ footer{text-align:center;padding:30px 15px;color:var(--muted);font-size:.75rem}
 <main>
   <span class="eyebrow">Biblioteca de supuestos · Policía Local de Andalucía</span>
   <h1>EXÁMENES OFICIALES</h1>
-  <p class="subtitle">Busca exámenes por provincia, año, municipio, materias y casuísticas reales. Combina dos materias para localizar pruebas que incluyan ambas. Consulta el enunciado online cuando esté disponible o abre el PDF original desde Google Drive.</p>
+  <p class="subtitle">Busca exámenes por provincia, año, municipio, materias y casuísticas reales. Combina dos materias para localizar pruebas que incluyan ambas y abre el PDF original desde Google Drive.</p>
   <div id="status" role="status">Comprobando tu acceso y cargando los exámenes…</div>
   <section id="library" hidden>
     <div id="resolutionAdminPanel" class="panel resolution-admin" hidden><div><strong>GESTIÓN DE RESOLUCIONES BCPOL</strong><p id="resolutionStats" class="resolution-note"></p></div><button id="incidentCount" type="button" class="btn preview-btn">Incidencias pendientes</button></div>
@@ -165,40 +163,7 @@ function resolutionDialog(title,subtitle){
  const close=elem("button","resolution-close","Cerrar");close.type="button";close.addEventListener("click",()=>d.close());head.append(headText,close);
  const body=elem("div","resolution-body");d.addEventListener("close",()=>d.remove());d.append(head,body);document.body.append(d);d.showModal();return {d,body};
 }
-const enunciadosEndpoint="https://axgbiqbyserypsbtwnjr.supabase.co/functions/v1/bcpol-examenes-enunciados";
- let enunciadosIndex=new Set();
- async function enunciadosApi(action,extra={}){
-  const res=await fetch(enunciadosEndpoint,{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,action,...extra})});
-  const data=await res.json().catch(()=>({}));if(!res.ok||data.ok!==true)throw Error(data.error||"No se pudo cargar el enunciado online.");return data;
- }
- async function loadEnunciados(){try{const data=await enunciadosApi("list");if(Array.isArray(data.ids)){enunciadosIndex=new Set(data.ids);render();}}catch(_){/* Keep original PDF available */}}
- async function openExamOnline(exam,url){
-  const {d,body}=resolutionDialog("EXAMEN OFICIAL","Consulta online · Enunciado sin resolver");
-  body.append(elem("h3",null,exam.municipio+" · "+exam.anio),elem("p","resolution-note",exam.titulo));
-  const tools=elem("div","exam-online-tools"),original=elem("a","btn","📄 Ver PDF original");
-  original.href=url;original.target="_blank";original.rel="noopener noreferrer";
-  tools.append(elem("p","resolution-note","Texto extraído del PDF. Consulta el original para imágenes, tablas, formato o posibles diferencias."),original);
-  const content=elem("div","resolution-protected exam-native-content");
-  content.append(elem("p",null,"Cargando enunciado…"));body.append(tools,content);
-  try{
-   const data=await enunciadosApi("detail",{examen_id:exam.id});if(!d.isConnected)return;
-   if(typeof data.contenido!=="string"||!data.contenido.trim())throw Error("Enunciado no disponible.");
-   const raw=data.contenido.replace(/\r\n?/g,"\n");
-   const sections=raw.split(/(?=^SUPUESTO PRÁCTICO N[.º°o\s]*\d+[^\n]*$)/m);
-   content.replaceChildren();
-   for(const section of sections){
-    if(!section.trim())continue;
-    const block=elem("section","resolution-question exam-native-section");
-    const lines=section.trim().split("\n");
-    if(/^SUPUESTO PRÁCTICO N[.º°o\s]*\d+/i.test(lines[0]))block.append(elem("h4","exam-native-heading",lines.shift()));
-    block.append(elem("div","exam-native-text",lines.join("\n")));content.append(block);
-   }
-   for(const event of ["copy","cut","contextmenu","dragstart"])content.addEventListener(event,e=>e.preventDefault());
-   d.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["p","s"].includes(e.key.toLowerCase()))e.preventDefault();});
-   body.append(elem("div","resolution-watermark","© BCPOL · Consulta online"));
-  }catch(e){if(d.isConnected)content.replaceChildren(elem("p",null,e.message+" Puedes consultar el PDF original."));}
- }
- function labelSelect(label,options){const wrap=elem("label","resolution-field",label);const select=elem("select");for(const [v,t] of options){const op=elem("option",null,t);op.value=v;select.append(op);}wrap.append(select);return {wrap,select};}
+function labelSelect(label,options){const wrap=elem("label","resolution-field",label);const select=elem("select");for(const [v,t] of options){const op=elem("option",null,t);op.value=v;select.append(op);}wrap.append(select);return {wrap,select};}
 function addReportForm(body,p){
  const details=elem("details","resolution-question report-box");details.append(elem("summary",null,"⚑ Comunicar una incidencia"));
  const form=elem("form","resolution-form");
@@ -497,7 +462,7 @@ function render(){
      info.append(elem("small","item-verification"+(revisado?" revisado":""),revisado?"✓ Materias contrastadas con el PDF original":"Clasificación preliminar · pendiente de revisión individual"));
      card.append(info);
      const actions=elem("div","actions"),url=safeDrive(d.drive_url);
-     if(url){if(enunciadosIndex.has(d.id)){const online=elem("button","btn preview-btn","VER EXAMEN ONLINE");online.type="button";online.setAttribute("aria-label","Ver examen online: "+d.titulo);online.addEventListener("click",()=>openExamOnline(d,url));actions.append(online);}const a=elem("a","btn","📄 Ver PDF");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
+     if(url){const a=elem("a","btn","📄 Ver examen");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Abrir PDF: "+d.titulo);actions.append(a);}
      if(resolutionIndex.has(d.id)){const meta=resolutionIndex.get(d.id);const previewButton=elem("button","btn preview-btn",meta.estado==="publicado"?"VER SOLUCIÓN BCPOL-IA":meta.estado==="revisado"?"VER SOLUCIÓN BCPOL-IA · Revisada":"VER SOLUCIÓN BCPOL-IA · Borrador");previewButton.type="button";previewButton.addEventListener("click",()=>openResolutionPreview(d.id));actions.append(previewButton);}
      const label=elem("label","seen-label"),input=elem("input");
      input.type="checkbox";input.id="seen-"+d.id;input.checked=seen.has(d.id);input.disabled=saving.has(d.id);
@@ -532,7 +497,7 @@ async function init(){
   selectOptions("subject",subjects);
   selectOptions("subject2",subjects);
   for(const c of cases){const op=document.createElement("option");op.value=c.id;op.textContent=c.label;$("case").append(op)}
-  $("status").hidden=true;$("library").hidden=false;render();loadResolutionPreview();loadEnunciados();
+  $("status").hidden=true;$("library").hidden=false;render();loadResolutionPreview();
  }catch(e){fail(e.message||"No se pudo cargar el catálogo.");}
 }
 $("incidentCount").addEventListener("click",openIncidents);
