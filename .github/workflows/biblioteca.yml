@@ -1,0 +1,32 @@
+name: Sincronizar biblioteca BCPOL
+on:
+  workflow_dispatch:
+    inputs:
+      aplicar:
+        type: boolean
+        default: false
+        description: Guardar cambios verificados
+  schedule:
+    - cron: '0 8 * * *'
+      timezone: Europe/Madrid
+permissions:
+  contents: read
+concurrency:
+  group: biblioteca-bcpol
+  cancel-in-progress: false
+jobs:
+  biblioteca:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.BCPOL_SYNC_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install 'google-auth[requests]>=2.35,<3' 'psycopg[binary]>=3.2,<4'
+      - run: python3 .github/biblioteca.py
+        env:
+          BCPOL_GOOGLE_JSON: ${{ secrets.BCPOL_GOOGLE_JSON }}
+          BCPOL_POSTGRES: ${{ secrets.BCPOL_POSTGRES }}
+          BCPOL_SOURCES: ${{ secrets.BCPOL_SOURCES }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.aplicar }}
