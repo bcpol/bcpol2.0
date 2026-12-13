@@ -257,7 +257,9 @@ async function toggleStudied(doc){
   planData.progreso=current.filter(p=>keyDoc(p)!==key);
   if(next)planData.progreso.push({materia:doc.materia,tema_id:String(doc.tema_id),estudiado_en:new Date().toISOString()});
   lastMarksSyncAt=Date.now();buildProgress(planData);renderPlan();
-  markNotice(next?"Apunte marcado como ESTUDIADO. También aparecerá así en APUNTES ONLINE.":"Apunte marcado como PENDIENTE. El cambio también se guarda en APUNTES ONLINE.");
+  if(!(planData.catalogo||[]).some(item=>keyDoc(item)===key)){
+   markNotice(next?"Apunte marcado como ESTUDIADO. Contará en el porcentaje cuando se incorpore a Apuntes Online.":"Apunte marcado como PENDIENTE en el planning.");
+  }else markNotice(next?"Apunte marcado como ESTUDIADO. También aparecerá así en APUNTES ONLINE.":"Apunte marcado como PENDIENTE. El cambio también se guarda en APUNTES ONLINE.");
  }catch(err){markNotice(err.message||"No se pudo guardar el progreso.",true);}
  finally{markInFlight=false;document.querySelectorAll(".mark-study").forEach(b=>b.disabled=false);$("reset-progress").disabled=!(planData?.progreso?.length);}
 }
