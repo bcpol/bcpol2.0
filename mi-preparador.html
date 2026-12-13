@@ -166,6 +166,7 @@ fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:800;margin:0 0 10px
 <script>
 (function(){
 "use strict";
+const summary=location.search==='?resumen=1'&&window.parent!==window&&window.frameElement?.onSummary;
 const token=sessionStorage.getItem("bcpol_session_v2");
 const base="https://axgbiqbyserypsbtwnjr.supabase.co/functions/v1/";
 const weekdays=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
@@ -431,7 +432,7 @@ function renderPlan(){
  // Fijar la selección de la semana; la marca de Estudiado solo cambia el estado.
  if(!Array.isArray(planChoices.baselineMarks)){
   planChoices.baselineMarks=[...marks.keys()];
-  savePlanChoices();
+  if(!summary)savePlanChoices();
  }
  const scheduleMarks=new Map(planChoices.baselineMarks.map(k=>[k,true]));
  const map=new Map(docs.map(d=>[keyDoc(d),d]));
@@ -645,6 +646,7 @@ function renderPlan(){
  };
  days.forEach((day,i)=>{
   const box=node("div",null,"day-card"),head=node("div",null,"day-title");
+  box.dataset.date=day.iso;
   const dateLabel=new Intl.DateTimeFormat("es-ES",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(day.iso+"T12:00:00Z"));
   head.append(node("strong",weekdays[day.weekday]+" "+dateLabel),node("span",day.classDay?("150 min de clase"+(extraClassReview?" + "+extraClassReview+" min disponibles para repaso":"")):m+" minutos disponibles"));box.append(head);
   if(day.classDay&&w){
@@ -779,7 +781,19 @@ async function init(){
   }
   $("status").hidden=true;$("content").hidden=false;
   buildProgress(data);renderPlan();
- }catch(err){$("status").textContent=err.message||"No se pudo consultar tu planificación";}
+  if(summary){
+   const today=madridYmd(new Date()),dates=new Set((data.progreso||[]).filter(p=>p.estudiado_en&&Number.isFinite(Date.parse(p.estudiado_en))).map(p=>madridYmd(new Date(p.estudiado_en))));
+   let run=0,stamp=Date.parse(today+'T12:00:00Z');
+   if(!dates.has(today))stamp-=86400000;
+   while(dates.has(madridYmd(new Date(stamp)))){run++;stamp-=86400000}
+   const tasks=Array.from(document.querySelectorAll('#schedule [data-date="'+today+'"] .day-task'),row=>{
+    const tag=row.querySelector('.type').textContent,title=row.querySelector('.detail strong').textContent;
+    const time=row.querySelector('.detail small').textContent.match(/^[^·]*?\d+ min|^\d+:\d+ h/)?.[0]||'';
+    return [(tag==='CLASE'&&title.startsWith('CLASE ')?'':tag+' · ')+title,time];
+   });
+   summary({notes:$('progress-percent').textContent.split(' · ')[0].replace(' de ',' / '),run,tasks,profile:!!data.perfil});
+  }else if(location.hash==='#schedule')$('schedule').scrollIntoView();
+ }catch(err){if(summary)summary(null);$("status").textContent=err.message||"No se pudo consultar tu planificación";}
 }
 $("reset-progress").addEventListener("click",resetOwnProgress);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncMarksOnReturn();});
