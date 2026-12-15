@@ -25,6 +25,9 @@ a{color:inherit}.top{background:linear-gradient(125deg,#06182b,#113c62);color:#f
 @media(max-width:560px){.top{padding:14px 17px}.brand img{width:43px;height:43px}.brand strong{font-size:17px}.brand small{font-size:10px}.top-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.top .btn{text-align:center;padding:10px 8px}.wrap{padding:25px 12px 40px}.metrics{gap:9px}.metric{padding:17px 14px}.metric strong{font-size:30px}.metric small{font-size:11px}.bar{padding:17px 14px}.tools{display:grid;grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1;width:100%}.tools select{width:100%;max-width:100%}.detail-grid{gap:8px}.drawer-body{padding:17px}.drawer-head{padding:17px}}
 
 #manage-access[hidden]{display:none!important}
+.views{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.views [aria-pressed=true]{background:#0c3154;color:white;border-color:#0c3154}
+#access-table{min-width:0}#access-table td,#access-table th{white-space:normal;overflow-wrap:anywhere}
+#dashboard [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -44,10 +47,16 @@ a{color:inherit}.top{background:linear-gradient(125deg,#06182b,#113c62);color:#f
 <div class="metric"><small>PLANNING CONFIGURADO</small><strong id="m-plans">—</strong><span>Objetivo de estudio personal</span></div>
 <div class="metric"><small>HAN MARCADO EXÁMENES</small><strong id="m-exams">—</strong><span>Exámenes oficiales vistos</span></div>
 </section>
+<div class="views" role="group" aria-label="Vista de alumnos">
+<button class="btn" id="progress-view" aria-pressed="true">Progreso</button>
+<button class="btn" id="access-view" aria-pressed="false">Último acceso</button></div>
 <section class="surface">
-<div class="bar"><div><h2>Seguimiento individual</h2><p id="count">Alumnos registrados</p></div><div class="tools"><input type="search" id="search" placeholder="Buscar usuario…" aria-label="Buscar alumno"><select id="filter" aria-label="Filtrar alumnos"><option value="all">Todos los alumnos</option><option value="reading">Con apuntes estudiados</option><option value="none">Sin apuntes estudiados</option><option value="planning">Con planning configurado</option><option value="exams">Con exámenes vistos</option></select><select id="sort" aria-label="Ordenar alumnos"><option value="name">Usuario (A–Z)</option><option value="progress">Más apuntes estudiados</option><option value="recent">Última marca registrada</option><option value="exams">Más exámenes vistos</option></select><button class="btn" type="button" id="export">Exportar CSV</button></div></div>
-<div class="scroll"><table><thead><tr><th>Alumno</th><th>Apuntes estudiados</th><th>Tráfico</th><th>Administrativa</th><th>Seguridad</th><th>Exámenes</th><th>Planning</th><th>Última marca</th><th>Detalle</th></tr></thead><tbody id="students"></tbody></table></div>
-<div class="foot"><strong>Importante:</strong> «Estudiado» y «visto» son marcas realizadas por el propio alumno, no pruebas de lectura ni de asistencia. El planning muestra su objetivo diario configurado, no horas efectivamente trabajadas. La última marca corresponde exclusivamente a apuntes; no representa la última conexión a la web.</div>
+<div class="bar"><div><h2 id="view-title">Seguimiento individual</h2><p id="count">Alumnos registrados</p></div><div class="tools"><input type="search" id="search" placeholder="Buscar usuario…" aria-label="Buscar alumno"><select id="filter" aria-label="Filtrar alumnos"><option value="all">Todos los alumnos</option><option value="reading">Con apuntes estudiados</option><option value="none">Sin apuntes estudiados</option><option value="planning">Con planning configurado</option><option value="exams">Con exámenes vistos</option></select><select id="sort" aria-label="Ordenar alumnos"><option value="name">Usuario (A–Z)</option><option value="progress">Más apuntes estudiados</option><option value="recent">Última marca registrada</option><option value="exams">Más exámenes vistos</option></select><select id="access-sort" aria-label="Ordenar accesos" hidden><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option><option value="name">Usuario (A–Z)</option></select><button class="btn" type="button" id="export">Exportar CSV</button></div></div>
+<div id="access-panel" hidden>
+<table id="access-table"><thead><tr><th>Alumno</th><th>Último acceso</th></tr></thead><tbody id="visits"></tbody></table>
+<div class="foot">Última visita registrada a la página de inicio del área privada desde el 13/12/2026. Hora peninsular española disponible desde el 15/12/2026. «Sin registro» indica que no consta ninguna visita en este periodo.</div></div>
+<div id="progress-panel"><div class="scroll"><table><thead><tr><th>Alumno</th><th>Apuntes estudiados</th><th>Tráfico</th><th>Administrativa</th><th>Seguridad</th><th>Exámenes</th><th>Planning</th><th>Última marca</th><th>Detalle</th></tr></thead><tbody id="students"></tbody></table></div>
+<div class="foot"><strong>Importante:</strong> «Estudiado» y «visto» son marcas realizadas por el propio alumno, no pruebas de lectura ni de asistencia. El planning muestra su objetivo diario configurado, no horas efectivamente trabajadas. La última marca corresponde exclusivamente a apuntes; no representa la última conexión a la web.</div></div>
 </section></div>
 </main>
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true"><aside class="drawer"><div class="drawer-head"><div><small>FICHA INDIVIDUAL DEL ALUMNO</small><h2 id="drawer-title">—</h2></div><button class="close" type="button" id="close" aria-label="Cerrar ficha">×</button></div><div class="drawer-body" id="drawer-body"></div></aside></div>
@@ -88,9 +97,38 @@ async function load(){
   }catch(e){$("refresh").disabled=false;message(e.message||"No se pudo consultar el seguimiento.",true);}
 }
 function mini(count,total){return '<div class="mini"><div><span class="mono">'+number(count)+' / '+number(total)+'</span><span>'+pct(count,total)+' %</span></div><div class="track"><div class="fill" style="width:'+pct(count,total)+'%"></div></div></div>';}
+let accesses=false;
+function setView(active){
+  accesses=active;
+  $("progress-view").setAttribute("aria-pressed",String(!active));
+  $("access-view").setAttribute("aria-pressed",String(active));
+  $("view-title").textContent=active?"Último acceso":"Seguimiento individual";
+  for(const id of ["filter","sort","progress-panel"])$(id).hidden=active;
+  $("access-sort").hidden=$("access-panel").hidden=!active;
+  render();
+}
+function visitText(value){
+  if(!value)return "Sin registro";
+  if(value.length===10)return dt(value);
+  return new Date(value).toLocaleString("es-ES",{timeZone:"Europe/Madrid",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
 function render(){
 if(!snapshot)return;
 const q=$("search").value.trim().toLocaleLowerCase("es");
+if(accesses){
+  const order=$("access-sort").value;
+  const stamp=v=>Date.parse(v.length===10?v+"T00:00:00+01:00":v);
+  shown=snapshot.alumnos.filter(a=>a.username.toLocaleLowerCase("es").includes(q)).sort((a,b)=>{
+    const byName=a.username.localeCompare(b.username,"es");
+    if(order==="name")return byName;
+    const x=a.ultimo_acceso,y=b.ultimo_acceso;
+    if(!x||!y)return Number(!!y)-Number(!!x)||byName;
+    return (stamp(x)-stamp(y))*(order==="asc"?1:-1)||byName;
+  });
+  $("count").textContent=shown.length+" cuentas · "+shown.filter(a=>a.ultimo_acceso).length+" con acceso registrado";
+  $("visits").innerHTML=shown.map(a=>'<tr><td class="user">'+esc(a.username)+'</td><td class="mono">'+esc(visitText(a.ultimo_acceso))+'</td></tr>').join("")||'<tr><td colspan="2" class="empty">No hay alumnos que coincidan.</td></tr>';
+  return;
+}
 const filter=$("filter").value;const sort=$("sort").value;
 shown=snapshot.alumnos.filter(a=>a.username.toLocaleLowerCase("es").includes(q)&&(
   filter==="all"||(filter==="reading"&&a.total_apuntes>0)||(filter==="none"&&a.total_apuntes===0)||
@@ -137,14 +175,16 @@ function close(){$("overlay").classList.remove("open");$("overlay").setAttribute
 function csvCell(x){return '"'+String(x??"").replace(/^[=+\-@\t\r]/,"'$&").replace(/"/g,'""')+'"';}
 function exportCSV(){
 if(!snapshot)return;
-const head=["Alumno","Apuntes estudiados","Apuntes totales","Progreso %","Tráfico","Administrativa","Seguridad Ciudadana","Exámenes vistos","Planning configurado","Objetivo minutos/día","Días estudio","Nivel","Última marca de apunte"];
+const head=accesses?["Alumno","Último acceso (hora peninsular)"]:["Alumno","Apuntes estudiados","Apuntes totales","Progreso %","Tráfico","Administrativa","Seguridad Ciudadana","Exámenes vistos","Planning configurado","Objetivo minutos/día","Días estudio","Nivel","Última marca de apunte"];
 const lines=[head.map(csvCell).join(";")];
-for(const a of shown){const p=a.perfil;lines.push([a.username,a.total_apuntes,snapshot.totales.apuntes,a.porcentaje,a.apuntes.trafico,a.apuntes.administrativa,a.apuntes.seguridad,a.examenes_vistos,p?"Sí":"No",p?.minutos_diarios??"",p?.dias_estudio?.map(i=>DAYS[i]).join("-")||"",p?.nivel||"",a.ultima_marca||""].map(csvCell).join(";"));}
+for(const a of shown){if(accesses){lines.push([a.username,visitText(a.ultimo_acceso)].map(csvCell).join(";"));continue;}const p=a.perfil;lines.push([a.username,a.total_apuntes,snapshot.totales.apuntes,a.porcentaje,a.apuntes.trafico,a.apuntes.administrativa,a.apuntes.seguridad,a.examenes_vistos,p?"Sí":"No",p?.minutos_diarios??"",p?.dias_estudio?.map(i=>DAYS[i]).join("-")||"",p?.nivel||"",a.ultima_marca||""].map(csvCell).join(";"));}
 const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
 const a=document.createElement("a");const url=URL.createObjectURL(blob);a.href=url;a.download="bcpol-control-alumnos-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $("students").addEventListener("click",e=>{const b=e.target.closest("button[data-user]");if(b)details(b.dataset.user);});
-["search","filter","sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",render));
+$("access-view").onclick=()=>setView(true);
+$("progress-view").onclick=()=>setView(false);
+["search","filter","sort","access-sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",render));
 $("refresh").addEventListener("click",load);$("export").addEventListener("click",exportCSV);$("close").addEventListener("click",close);
 $("overlay").addEventListener("click",e=>{if(e.target===$("overlay"))close();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("overlay").classList.contains("open"))close();});
