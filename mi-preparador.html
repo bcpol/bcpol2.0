@@ -59,7 +59,14 @@ fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:800;margin:0 0 10px
 .day-title strong{font-size:.92rem}.day-title span{font-size:.76rem;color:var(--muted)}
 .day-task{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #e6edf4}
 .day-task .type{font-size:.65rem;font-weight:850;letter-spacing:.025em;min-width:68px;color:#0a63ad;padding-top:2px}
-.day-task .type.review{color:#157b54}.day-task .type.other{color:#a07519}
+.day-task .type.tag-clase{color:#0a63ad}
+.day-task .type.tag-ampliacion{color:#a05a08}
+.day-task .type.tag-avance{color:#7041b5}
+.day-task .type.tag-supuesto{color:#b72c38}
+.day-task .type.tag-repaso{color:#157b54}
+.day-task .type.tag-estudiado{color:#087b82}
+.day-task .type.tag-extra{color:#475569}
+.day-task .type.tag-lectura{color:#b72c38}
 .day-task .detail{flex:1;min-width:0}.day-task .detail strong{display:block;font-size:.82rem;line-height:1.4}
 .day-task .detail small{display:block;color:var(--muted);font-size:.72rem;margin-top:3px}
 .week-help{font-size:.81rem;color:var(--muted);margin-top:9px}
@@ -68,7 +75,7 @@ fieldset{border:0;padding:0;margin:18px 0}legend{font-weight:800;margin:0 0 10px
 .day-card.class-day{border:2px solid #197fe5;background:#ecf5ff}
 .day-card.class-day .day-title strong{color:#0c477e}
 .day-card.class-day .day-task{border-top:1px solid #c5ddf7}
-.day-card.class-day .type{color:#0c477e;font-weight:900}
+.day-card.class-day .type{font-weight:900}
 
 /* Acceso destacado al supuesto semanal */
 .case-cta{margin:17px 0 22px;padding:18px;border:1px solid #e8c981;border-radius:17px;background:#fff6df;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:13px;box-shadow:0 5px 15px #8662000a}
@@ -629,7 +636,8 @@ function renderPlan(){
   const shown=compatible?selected:d;
   const completed=marks.has(keyDoc(shown));
   const tagName=completed&&type!=="REPASO"?"✓ ESTUDIADO":isExtra?"EXTRA":type;
-  const row=node("div",null,"day-task"),tag=node("span",tagName,completed?"type review":type==="AMPLIACIÓN"||isExtra?"type other":"type"),detail=node("div",null,"detail");
+  const tagStyle=({"CLASE":"clase","AMPLIACIÓN":"ampliacion","AVANCE":"avance","REPASO":"repaso","✓ ESTUDIADO":"estudiado","EXTRA":"extra"})[tagName]||"clase";
+  const row=node("div",null,"day-task"),tag=node("span",tagName,"type tag-"+tagStyle),detail=node("div",null,"detail");
   if(completed)row.classList.add("done");
   detail.append(node("strong",shown.titulo));
   const total=compatible?planned(type,shown):target||planned(type,d);
@@ -657,7 +665,7 @@ function renderPlan(){
   return {doc:shown,complete:compatible?displayMinutes>=total:elapsed+displayMinutes>=total};
  };
  const makeCaseTask=(container,minutes)=>{
-  const row=node("div",null,"day-task"),short=caseMode==="vistazo",tag=node("span",short?"LECTURA":"SUPUESTO","type other"),detail=node("div",null,"detail"),links=node("div",null,"links");
+  const row=node("div",null,"day-task"),short=caseMode==="vistazo",tag=node("span",short?"LECTURA":"SUPUESTO","type "+(short?"tag-lectura":"tag-supuesto")),detail=node("div",null,"detail"),links=node("div",null,"links");
   detail.append(
    node("strong",(short?"Leer y revisar por encima":"Resolver de una sola vez")+" el supuesto "+w.numero+" SIN RESOLVER"),
    node("small",minutes+" min · "+(short?"Lectura orientativa; supuesto pendiente de resolver":"Una única sesión de resolución individual antes de la clase"))
@@ -673,7 +681,7 @@ function renderPlan(){
   head.append(node("strong",weekdays[day.weekday]+" "+dateLabel),node("span",day.classDay?("150 min de clase"+(extraClassReview?" + "+extraClassReview+" min disponibles para repaso":"")):m+" minutos disponibles"));box.append(head);
   if(day.classDay&&w){
    box.classList.add("class-day");
-   const row=node("div",null,"day-task"),tag=node("span","CLASE","type"),detail=node("div",null,"detail");
+   const row=node("div",null,"day-task"),tag=node("span","CLASE","type tag-clase"),detail=node("div",null,"detail");
    detail.append(node("strong","CLASE "+w.numero+" · "+(subjectNames[w.bloque]||"Mixto BCPOL")));
    const time=typeof w.hora_clase==="string"&&/^\d{2}:\d{2}/.test(w.hora_clase)?w.hora_clase.slice(0,5)+" h · ":"";
    detail.append(node("small",time+"150 min de clase semanal. No se asignan materias nuevas ni supuesto este día."));
