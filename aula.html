@@ -38,6 +38,25 @@ main{padding:30px 0 70px}.toolbar{display:flex;align-items:center;justify-conten
 .notice{margin:0 0 22px;padding:14px 16px;border:1px solid #d7e2ed;background:#fff;border-radius:12px;color:#284260;font-size:.86rem;line-height:1.5}.notice.demo{border-color:#dfbc68;background:#fff8e6;color:#755510}
 .adminlink{display:inline-block;font-size:.8rem;color:var(--blue);font-weight:800;margin-top:24px}.hidden{display:none!important}
 @media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.grid{grid-template-columns:1fr}.wrap{padding:0 16px}.head{padding:11px 0}.brand img{width:45px;height:45px}.back{font-size:.73rem;padding:9px 10px}.hero{padding:30px 0}.month p{min-height:0}}
+
+.materials-pilot-dialog{width:min(720px,calc(100vw - 24px));max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:18px;padding:22px;color:#10243b;background:#fff;box-shadow:0 15px 65px #06182b44}
+.materials-pilot-dialog::backdrop{background:#06182b9c}
+.materials-pilot-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.materials-pilot-head h2{margin:0;font-size:1.16rem}.materials-pilot-dialog p{font-size:.84rem;line-height:1.5;color:var(--muted)}
+.materials-pilot-dialog button,.lesson-links button.lesson-action{cursor:pointer;font-family:inherit}
+.materials-pilot-dialog button:disabled{opacity:.55;cursor:wait}
+.materials-pilot-close{background:#f1f5f9;border:1px solid var(--line);border-radius:9px;padding:8px 12px;color:#284260;font-weight:800;min-height:40px}
+.materials-pilot-list{display:grid;gap:9px;margin:15px 0}
+.materials-pilot-item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:#f7fafd;overflow-wrap:anywhere}
+.materials-pilot-item strong{font-size:.86rem;line-height:1.45}
+.materials-pilot-item .lesson-action{width:fit-content;max-width:100%;text-align:center;min-height:42px}
+.materials-pilot-item.is-pilot{border-color:#8ec5ed;background:#f0f8ff}
+.materials-pilot-input{width:100%;border:1px solid #bacbdc;border-radius:9px;min-height:42px;padding:8px;font:inherit;background:#fff}
+.materials-pilot-note{font-size:.78rem;color:#35506d;line-height:1.45}
+.materials-pilot-feedback{font-size:.82rem;line-height:1.45;color:#294a69;min-height:1em}
+.materials-pilot-feedback.is-error{color:#a91f29}
+.materials-pilot-label{font-size:.78rem;font-weight:750;color:#284260}
+@media(max-width:540px){.materials-pilot-dialog{padding:16px}.materials-pilot-head h2{font-size:1rem}}
 </style>
 <script defer src="acceso-diario.js?v=1"></script>
 </head>
@@ -83,6 +102,93 @@ function seenControl(monthId,lesson,preview){
  });
  return {label,status};
 }
+// Pilot intentionally restricted to the verified teacher view of class 16.
+const PILOT_API='https://axgbiqbyserypsbtwnjr.supabase.co/functions/v1/bcpol-materiales-piloto';
+async function pilotRequest(action,body,type){
+ const token=sessionStorage.getItem(TOKEN_KEY);
+ if(!token)throw Error('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+ const headers={'x-bcpol-session':token,'x-bcpol-action':action};
+ if(type)headers['content-type']=type;
+ const res=await fetch(PILOT_API,{method:'POST',cache:'no-store',headers,...(body===undefined?{}:{body})});
+ if(!res.ok){
+  const d=await res.json().catch(()=>({}));
+  throw Error(typeof d.error==='string'?d.error:'No se ha podido completar la prueba.');
+ }
+ return res;
+}
+function pilotOpen(drive){
+ const dlg=make('dialog','materials-pilot-dialog');dlg.setAttribute('aria-labelledby','materials-pilot-title');
+ const top=make('div','materials-pilot-head'),title=make('h2','','MATERIALES · CLASE 16');title.id='materials-pilot-title';
+ const close=make('button','materials-pilot-close','Cerrar');close.type='button';close.onclick=()=>dlg.close();
+ top.append(title,close);dlg.append(top,make('p','','Vista de prueba exclusiva del preparador. Solo el apunte 24 tiene habilitada la descarga identificada. Los alumnos mantienen sus accesos habituales.'));
+ const folder=make('a','lesson-action','📁 Abrir carpeta original en Drive');folder.href=drive;folder.target='_blank';folder.rel='noopener noreferrer';dlg.append(folder);
+ const status=make('div','materials-pilot-feedback','Cargando materiales…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const list=make('div','materials-pilot-list');dlg.append(list,status);
+ let blobUrl=null;
+ function clearBlob(){if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null;}}
+ dlg.addEventListener('close',()=>{clearBlob();dlg.remove();},{once:true});
+ function feedback(text,error=false){status.textContent=text;status.classList.toggle('is-error',error);}
+ async function load(){
+  feedback('Cargando materiales…');list.replaceChildren();
+  try{
+   const res=await pilotRequest('list');const data=await res.json();
+   if(data.ok!==true||!Array.isArray(data.documents))throw Error('Listado no disponible.');
+   if(!dlg.open)return;
+   for(const doc of data.documents){
+    if(typeof doc.id!=='string'||!/^[A-Za-z0-9_-]+$/.test(doc.id)||typeof doc.title!=='string')continue;
+    const item=make('div','materials-pilot-item'+(doc.pilot===true?' is-pilot':''));
+    item.append(make('strong','',doc.title));
+    const a=make('a','lesson-action','Abrir original en Drive');a.href='https://drive.google.com/file/d/'+encodeURIComponent(doc.id)+'/view';a.target='_blank';a.rel='noopener noreferrer';item.append(a);
+    if(doc.pilot===true){
+     item.append(make('span','materials-pilot-note','PRUEBA DE DESCARGA PERSONALIZADA · Identificador del preparador, fecha y código único.'));
+     if(data.source_ready!==true){
+      item.append(make('span','materials-pilot-note','Configuración única: selecciona BCPOL_CLASE16_PILOTO_FUENTE.pdf (la copia cifrada preparada para la prueba). El archivo original de Drive no se modifica.'));
+      const input=make('input','materials-pilot-input');input.type='file';input.accept='application/pdf,.pdf';input.setAttribute('aria-label','Seleccionar copia cifrada de prueba');
+      const upload=make('button','lesson-action','Importar PDF de prueba');upload.type='button';upload.disabled=true;
+      input.addEventListener('change',()=>{upload.disabled=!input.files?.length;});
+      upload.addEventListener('click',async()=>{
+       const file=input.files?.[0];if(!file)return;
+       upload.disabled=true;input.disabled=true;feedback('Importando copia cifrada…');
+       try{
+        const resp=await pilotRequest('import',file,'application/pdf');const value=await resp.json();
+        if(value.ok!==true||value.source_ready!==true)throw Error('No se confirmó la importación.');
+        if(dlg.open)await load();
+       }catch(e){if(dlg.open)feedback(e.message||'No se pudo importar.',true);}
+       finally{upload.disabled=false;input.disabled=false;}
+      });
+      item.append(input,upload);
+     }else{
+      const label=make('label','materials-pilot-label','Contraseña habitual de los PDF (no la de inicio de sesión)');
+      const password=make('input','materials-pilot-input');password.type='password';password.autocomplete='off';password.maxLength=128;password.id='materials-pilot-password';label.htmlFor=password.id;
+      const download=make('button','lesson-action','Descargar PDF identificado');download.type='button';
+      const fallback=make('a','lesson-action hidden','Guardar PDF generado');fallback.download='24. INTERNAMIENTO INVOLUNTARIO ENFERMOS MENTALES - BCPOL.pdf';
+      download.addEventListener('click',async()=>{
+       if(!password.value){feedback('Introduce la contraseña habitual del PDF.',true);password.focus();return;}
+       download.disabled=true;password.disabled=true;fallback.classList.add('hidden');clearBlob();feedback('Generando y verificando la copia protegida…');
+       const secret=password.value;password.value='';
+       try{
+        const res=await pilotRequest('download',JSON.stringify({password:secret}),'application/json');
+        if(!res.headers.get('content-type')?.includes('application/pdf'))throw Error('El servidor no devolvió un PDF.');
+        const code=res.headers.get('x-bcpol-download-code');
+        if(!code||!/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(code))throw Error('No se confirmó el código de descarga.');
+        const blob=await res.blob();if(!blob.size)throw Error('El PDF está vacío.');
+        if(!dlg.open)return;
+        blobUrl=URL.createObjectURL(blob);fallback.href=blobUrl;fallback.classList.remove('hidden');
+        feedback('Copia generada y registrada. Código: '+code+'. Si no se descarga automáticamente, pulsa «Guardar PDF generado».');
+        fallback.click();
+       }catch(e){if(dlg.open)feedback(e.message||'No se pudo generar la copia protegida.',true);}
+       finally{download.disabled=false;password.disabled=false;}
+      });
+      item.append(label,password,download,fallback);
+     }
+    }
+    list.append(item);
+   }
+   feedback(data.source_ready===true?'Copia de prueba preparada.':'Importa la copia de prueba una sola vez para habilitar la descarga personalizada.');
+  }catch(e){if(dlg.open)feedback(e.message||'No se ha podido abrir el listado.',true);}
+ }
+ document.body.append(dlg);dlg.showModal();load();
+}
 function render(data,demo=false){
  const months=document.getElementById('months');months.replaceChildren();
  const list=(Array.isArray(data.months)?data.months:calendar).filter(m=>m.granted===true);
@@ -126,7 +232,13 @@ function render(data,demo=false){
     }
     row.append(make('div','lesson-title',String(lesson.title||'Clase')));
     const links=make('div','lesson-links');
-    if(drive){const a=make('a','lesson-action','📁 Materiales');a.href=drive;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Abrir materiales de '+String(lesson.title||'la clase'));links.append(a);}
+    if(drive){
+     if(!demo&&data.is_teacher===true&&String(m.id)==='2026-12'&&lesson.lesson_number===16){
+      const a=make('button','lesson-action','📁 Materiales');a.type='button';a.setAttribute('aria-label','Abrir listado de materiales de la clase 16');a.addEventListener('click',()=>pilotOpen(drive));links.append(a);
+     }else{
+      const a=make('a','lesson-action','📁 Materiales');a.href=drive;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Abrir materiales de '+String(lesson.title||'la clase'));links.append(a);
+     }
+    }
     if(video){const a=make('a','lesson-action youtube','▶ Ver vídeo');a.href=video;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Ver vídeo de '+String(lesson.title||'la clase')+' en YouTube');links.append(a);}
     let progress;
     if(!demo&&(data.is_teacher===true||(Number.isInteger(lesson.lesson_number)&&typeof lesson.watched==='boolean'))){
