@@ -145,18 +145,26 @@ function pilotOpen(drive){
       item.append(make('span','materials-pilot-note','Configuración única: selecciona BCPOL_CLASE16_PILOTO_FUENTE.pdf (la copia cifrada preparada para la prueba). El archivo original de Drive no se modifica.'));
       const input=make('input','materials-pilot-input');input.type='file';input.accept='application/pdf,.pdf';input.setAttribute('aria-label','Seleccionar copia cifrada de prueba');
       const upload=make('button','lesson-action','Importar PDF de prueba');upload.type='button';upload.disabled=true;
-      input.addEventListener('change',()=>{upload.disabled=!input.files?.length;});
+      const localStatus=make('div','materials-pilot-feedback');localStatus.setAttribute('role','status');localStatus.setAttribute('aria-live','polite');
+      function localFeedback(message,error=false){localStatus.textContent=message;localStatus.classList.toggle('is-error',error);feedback(message,error);}
+      input.addEventListener('change',()=>{
+       const f=input.files?.[0];upload.disabled=!f;
+       if(f)localFeedback('Seleccionado: '+f.name+' ('+f.size+' bytes). Pulsa Importar PDF de prueba.');
+       else localFeedback('');
+      });
       upload.addEventListener('click',async()=>{
        const file=input.files?.[0];if(!file)return;
-       upload.disabled=true;input.disabled=true;feedback('Importando copia cifrada…');
+       upload.disabled=true;input.disabled=true;localFeedback('Importando copia cifrada…');
        try{
-        const resp=await pilotRequest('import',file,'application/pdf');const value=await resp.json();
+        const bytes=await file.arrayBuffer();
+        if(bytes.byteLength!==405433)throw Error('El archivo seleccionado tiene '+bytes.byteLength+' bytes. Debe ser el PDF de configuración original (405433 bytes), sin volver a guardarlo.');
+        const resp=await pilotRequest('import',bytes,'application/pdf');const value=await resp.json();
         if(value.ok!==true||value.source_ready!==true)throw Error('No se confirmó la importación.');
         if(dlg.open)await load();
-       }catch(e){if(dlg.open)feedback(e.message||'No se pudo importar.',true);}
+       }catch(e){if(dlg.open)localFeedback(e.message||'No se pudo importar.',true);}
        finally{upload.disabled=false;input.disabled=false;}
       });
-      item.append(input,upload);
+      item.append(input,upload,localStatus);
      }else{
       const label=make('label','materials-pilot-label','Contraseña habitual de los PDF (no la de inicio de sesión)');
       const password=make('input','materials-pilot-input');password.type='password';password.autocomplete='off';password.maxLength=128;password.id='materials-pilot-password';label.htmlFor=password.id;
