@@ -166,35 +166,32 @@ function pilotOpen(drive){
       });
       item.append(input,upload,localStatus);
      }else{
-      let configured=data.password_configured===true;
-      const label=make('label','materials-pilot-label','Configuración única: contraseña habitual de apertura de los PDF (no la de inicio de sesión)');
-      const password=make('input','materials-pilot-input');password.type='password';password.autocomplete='off';password.maxLength=128;password.id='materials-pilot-password';label.htmlFor=password.id;
-      const download=make('button','lesson-action',configured?'Descargar PDF identificado':'Guardar contraseña y descargar');download.type='button';
-      const setupNote=make('span','materials-pilot-note','La contraseña se guarda cifrada en el servidor una única vez. Los PDF seguirán pidiéndola para abrirse.');
-      function setupView(){label.classList.toggle('hidden',configured);password.classList.toggle('hidden',configured);setupNote.classList.toggle('hidden',configured);download.textContent=configured?'Descargar PDF identificado':'Guardar contraseña y descargar';}
-      setupView();
-      const fallback=make('a','lesson-action hidden','Guardar PDF generado');fallback.download='24. INTERNAMIENTO INVOLUNTARIO ENFERMOS MENTALES - BCPOL.pdf';
+      const download=make('button','lesson-action','⬇ Descargar PDF identificado');download.type='button';
       const downloadStatus=make('div','materials-pilot-feedback');downloadStatus.setAttribute('role','status');downloadStatus.setAttribute('aria-live','polite');
       function downloadFeedback(message,error=false){downloadStatus.textContent=message;downloadStatus.classList.toggle('is-error',error);feedback(message,error);}
+      function saveGenerated(){
+       if(!blobUrl)return;
+       const link=make('a','hidden');link.href=blobUrl;link.download='24. INTERNAMIENTO INVOLUNTARIO ENFERMOS MENTALES - BCPOL.pdf';
+       document.body.append(link);link.click();link.remove();
+      }
+      if(data.password_configured!==true){download.disabled=true;downloadFeedback('Configuración interna pendiente. Contacta con el preparador.',true);}
       download.addEventListener('click',async()=>{
-       if(!configured&&!password.value){downloadFeedback('Introduce la contraseña habitual del PDF para configurarla una sola vez.',true);password.focus();return;}
-       download.disabled=true;password.disabled=true;fallback.classList.add('hidden');clearBlob();downloadFeedback('Generando y verificando la copia protegida…');
-       const secret=password.value;password.value='';
+       if(blobUrl){saveGenerated();return;}
+       download.disabled=true;download.textContent='Preparando PDF…';downloadFeedback('Generando la copia protegida…');
        try{
-        const res=await pilotRequest('download',JSON.stringify(configured?{}:{password:secret}),'application/json');
+        const res=await pilotRequest('download');
         if(!res.headers.get('content-type')?.includes('application/pdf'))throw Error('El servidor no devolvió un PDF.');
         const code=res.headers.get('x-bcpol-download-code');
         if(!code||!/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(code))throw Error('No se confirmó el código de descarga.');
         const blob=await res.blob();if(!blob.size)throw Error('El PDF está vacío.');
         if(!dlg.open)return;
-        if(res.headers.get('x-bcpol-password-configured')==='true'){configured=true;setupView();}
-        blobUrl=URL.createObjectURL(blob);fallback.href=blobUrl;fallback.classList.remove('hidden');
-        downloadFeedback('Copia generada y registrada. Código: '+code+'. Si no se descarga automáticamente, pulsa «Guardar PDF generado».');
-        fallback.click();
+        blobUrl=URL.createObjectURL(blob);
+        downloadFeedback('PDF generado y registrado. Código: '+code+'. Si no se inicia la descarga, vuelve a pulsar el mismo botón.');
+        saveGenerated();
        }catch(e){if(dlg.open)downloadFeedback(e.message||'No se pudo generar la copia protegida.',true);}
-       finally{download.disabled=false;password.disabled=false;}
+       finally{download.disabled=false;download.textContent='⬇ Descargar PDF identificado';}
       });
-      item.append(label,password,setupNote,download,fallback,downloadStatus);
+      item.append(download,downloadStatus);
      }
     }
     list.append(item);
