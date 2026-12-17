@@ -170,9 +170,11 @@ function pilotOpen(drive){
       const password=make('input','materials-pilot-input');password.type='password';password.autocomplete='off';password.maxLength=128;password.id='materials-pilot-password';label.htmlFor=password.id;
       const download=make('button','lesson-action','Descargar PDF identificado');download.type='button';
       const fallback=make('a','lesson-action hidden','Guardar PDF generado');fallback.download='24. INTERNAMIENTO INVOLUNTARIO ENFERMOS MENTALES - BCPOL.pdf';
+      const downloadStatus=make('div','materials-pilot-feedback');downloadStatus.setAttribute('role','status');downloadStatus.setAttribute('aria-live','polite');
+      function downloadFeedback(message,error=false){downloadStatus.textContent=message;downloadStatus.classList.toggle('is-error',error);feedback(message,error);}
       download.addEventListener('click',async()=>{
-       if(!password.value){feedback('Introduce la contraseña habitual del PDF.',true);password.focus();return;}
-       download.disabled=true;password.disabled=true;fallback.classList.add('hidden');clearBlob();feedback('Generando y verificando la copia protegida…');
+       if(!password.value){downloadFeedback('Introduce la contraseña habitual del PDF.',true);password.focus();return;}
+       download.disabled=true;password.disabled=true;fallback.classList.add('hidden');clearBlob();downloadFeedback('Generando y verificando la copia protegida…');
        const secret=password.value;password.value='';
        try{
         const res=await pilotRequest('download',JSON.stringify({password:secret}),'application/json');
@@ -182,12 +184,12 @@ function pilotOpen(drive){
         const blob=await res.blob();if(!blob.size)throw Error('El PDF está vacío.');
         if(!dlg.open)return;
         blobUrl=URL.createObjectURL(blob);fallback.href=blobUrl;fallback.classList.remove('hidden');
-        feedback('Copia generada y registrada. Código: '+code+'. Si no se descarga automáticamente, pulsa «Guardar PDF generado».');
+        downloadFeedback('Copia generada y registrada. Código: '+code+'. Si no se descarga automáticamente, pulsa «Guardar PDF generado».');
         fallback.click();
-       }catch(e){if(dlg.open)feedback(e.message||'No se pudo generar la copia protegida.',true);}
+       }catch(e){if(dlg.open)downloadFeedback(e.message||'No se pudo generar la copia protegida.',true);}
        finally{download.disabled=false;password.disabled=false;}
       });
-      item.append(label,password,download,fallback);
+      item.append(label,password,download,fallback,downloadStatus);
      }
     }
     list.append(item);
