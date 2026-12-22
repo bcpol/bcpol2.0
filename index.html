@@ -578,7 +578,7 @@ footer{margin-top:70px;background:var(--navy);color:#b9cada}.footer-inner{width:
 <script defer src="resultados-bcpol.js?v=20261219-1"></script>
 
 <style id="bcpol-christmas-style">
-/* Navidad 2026: vista previa exclusiva de la cuenta del preparador. */
+/* Navidad 2026: decoración de portada para todas las sesiones autenticadas. */
 #bcpol-christmas-banner,#bcpol-christmas-snow{display:none}
 body.bcpol-christmas .brand{position:relative}
 body.bcpol-christmas .brand:before{content:"";position:absolute;z-index:2;left:25px;top:-7px;width:24px;height:15px;background:#d7434e;border-radius:22px 18px 4px 4px;transform:rotate(22deg);pointer-events:none;border-bottom:5px solid #fff;box-shadow:0 2px 6px #0004}
@@ -754,13 +754,13 @@ function setControlAlumnosVisible(username) {
   }
 }
 
-function setChristmasPreview(username) {
-  // Se utiliza la misma identidad ya verificada por BCPOL para el preparador.
+function setChristmasDecoration(authenticated) {
+  // Se activa exclusivamente después del inicio o verificación de una sesión válida.
   const day = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
-  document.body.classList.toggle('bcpol-christmas', username === 'bcpol' && day >= '2026-12-22' && day < '2027-01-07');
+  document.body.classList.toggle('bcpol-christmas', authenticated === true && day >= '2026-12-22' && day < '2027-01-07');
 }
 function hideBCPOL() {
-  setChristmasPreview('');
+  setChristmasDecoration(false);
   panelAlumno.clear();
   setControlAlumnosVisible('');
   document.body.classList.add('no-access');
@@ -769,7 +769,7 @@ function hideBCPOL() {
   document.getElementById('app-main').style.display = 'none';
 }
 function showBCPOL(username) {
-  setChristmasPreview(username);
+  setChristmasDecoration(true);
   setControlAlumnosVisible(username);
   document.getElementById('login').style.display = 'none';
   document.getElementById('app-header').style.display = 'block';
