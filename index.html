@@ -626,6 +626,9 @@ body.bcpol-christmas #bcpol-christmas-snow{display:block;position:absolute;inset
 #miPanel small{display:block;color:#bde1ff;font-size:11px;letter-spacing:1.6px;font-weight:800;margin-bottom:4px}
 #miPanel #mpName{font-size:23px;overflow-wrap:anywhere}
 #miPanel a{color:inherit;text-decoration:none;font-weight:750}
+#miPanel #mpPayment:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:13px 18px;background:#fff3dd;color:#823d04;border-left:5px solid #ed8a19;font-size:14px;line-height:1.45}
+#mpPayment strong{display:block;font-weight:850}
+#miPanel #mpPayment a{text-decoration:underline;text-underline-offset:3px}
 #miPanel .mpGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px}
 #miPanel .mpGrid > *{padding:14px;font-weight:750;background:#eff6ff;border-radius:13px;font-size:13px;color:#365575}
 #miPanel .mpGrid a:hover{background:#deedff}
@@ -639,6 +642,7 @@ body.bcpol-christmas #bcpol-christmas-snow{display:block;position:absolute;inset
 </style>
 <div id="miPanel" hidden>
  <div class="mpHead"><div><small>MI PANEL DE ESTUDIO</small><strong id="mpName"></strong></div><a id="mpClass" href="#calendario"></a></div>
+ <div id="mpPayment" hidden aria-live="polite"><div><strong>Pendiente de pago</strong><span id="mpMonths"></span></div><a href="aula.html">Ir al Aula Virtual →</a></div>
  <div class="mpGrid">
  <a href="apuntes.html">Apuntes estudiados<b id="mpNotes"></b></a>
  <a href="examenes.html">Exámenes vistos<b id="mpEx"></b></a>
@@ -654,6 +658,7 @@ const panelAlumno=(()=>{
  let frame,controller,user,timer;
  function clear(){
   controller?.abort();frame?.remove();clearTimeout(timer);panel.hidden=true;user='';
+  el('mpPayment').hidden=true;el('mpMonths').textContent='';
   panel.querySelectorAll('b,#mpName,#mpDay,#mpClass').forEach(x=>x.textContent='');
  }
  function show(name){
@@ -681,6 +686,13 @@ const panelAlumno=(()=>{
    return list.filter(x=>seen.has(x.id)).length+' / '+list.length;
   });
   metric('mpLessons','aula','mine',d=>{
+   if(!signal.aborted&&d.is_teacher!==true){
+    const labels=d.months.filter(m=>m.granted===true&&m.payment_pending===true).map(m=>m.label||m.id).filter(Boolean);
+    if(labels.length){
+     el('mpMonths').textContent=labels.join(' · ');
+     el('mpPayment').hidden=false;
+    }
+   }
    const all=d.months.filter(m=>m.granted&&m.drive_ready).flatMap(m=>m.classes||[]).filter(c=>c.youtube_url&&typeof c.watched==='boolean');
    return all.length?all.filter(c=>c.watched).length+' / '+all.length:'Sin vídeos';
   });
