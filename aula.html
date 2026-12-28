@@ -39,6 +39,7 @@ main{padding:30px 0 70px}.toolbar{display:flex;align-items:center;justify-conten
 .adminlink{display:inline-block;font-size:.8rem;color:var(--blue);font-weight:800;margin-top:24px}.hidden{display:none!important}
 @media(max-width:820px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.grid{grid-template-columns:1fr}.wrap{padding:0 16px}.head{padding:11px 0}.brand img{width:45px;height:45px}.back{font-size:.73rem;padding:9px 10px}.hero{padding:30px 0}.month p{min-height:0}}
 
+.month.pending .top{background:#ed8a19}.month.pending .state{color:#8a4000;background:#fff0d6}
 </style>
 <script defer src="acceso-diario.js?v=1"></script>
 </head>
@@ -110,10 +111,11 @@ function render(data,demo=false){
  const displayMonths=[...list].sort((a,b)=>String(b.id||'').localeCompare(String(a.id||'')));
  for(const m of displayMonths){
   const isGranted=m.granted===true;if(isGranted)count++;
-  const card=make('article','month'+(isGranted?' yes':''));card.append(make('div','top'));
+  const pending=isGranted&&m.payment_pending===true&&data.is_teacher!==true;
+  const card=make('article','month'+(isGranted?' yes':'')+(pending?' pending':''));card.append(make('div','top'));
   const inner=make('div','inner');inner.append(make('h3','',String(m.label||m.id)));
-  inner.append(make('span','state',data.is_teacher===true?'✓ Vista preparador':(isGranted?'✓ Mes abonado':'🔒 Sin acceso')));
-  inner.append(make('p','',data.is_teacher===true?'Material publicado para revisión del preparador.':(isGranted?(m.drive_ready?'Material de las clases de este mes.':'Mes abonado. Pendiente de verificar el acceso a Drive.'):'Disponible exclusivamente para alumnos que abonaron esta mensualidad.')));
+  inner.append(make('span','state',data.is_teacher===true?'✓ Vista preparador':(pending?'Pendiente de pago':isGranted?'✓ Mes abonado':'🔒 Sin acceso')));
+  inner.append(make('p','',data.is_teacher===true?'Material publicado para revisión del preparador.':(isGranted?(m.drive_ready?'Material de las clases de este mes.':pending?'Pendiente de verificar el acceso a Drive.':'Mes abonado. Pendiente de verificar el acceso a Drive.'):'Disponible exclusivamente para alumnos que abonaron esta mensualidad.')));
   const box=make('div','lessons');
   if(isGranted&&m.drive_ready){
    const classes=Array.isArray(m.classes)?m.classes:[];
